@@ -1,0 +1,244 @@
+/**
+ * Machine-readable discovery documents for MarketPulse x402.
+ */
+
+import { MARKETPULSE_GUIDES, PAY_TO_ADDRESS, PRICING, SERVICE_ID, SERVICE_NAME, SERVICE_VERSION } from "./config.js";
+
+export function buildX402Discovery(baseUrl) {
+  return {
+    version: 2,
+    service: SERVICE_ID,
+    name: SERVICE_NAME,
+    network: "eip155:8453",
+    payTo: PAY_TO_ADDRESS,
+    resources: [
+      `${baseUrl}/api/market-pulse`,
+      `${baseUrl}/api/news-sentiment`,
+      `${baseUrl}/api/fx-rates`,
+    ],
+    endpoints: [
+      {
+        path: "/api/market-pulse",
+        method: "GET",
+        priceUsd: "0.005",
+        amountAtomic: PRICING.marketPulseAtomic,
+        description:
+          "Live multi-venue crypto spot prices (BTC, ETH, SOL, USDC) + 7-day Fear & Greed Index + deterministic market regime ($0.005 Base USDC).",
+      },
+      {
+        path: "/api/news-sentiment",
+        method: "GET",
+        priceUsd: "0.005",
+        amountAtomic: PRICING.newsSentimentAtomic,
+        description:
+          "Live CoinDesk RSS & HN Algolia crypto/AI news feed with deterministic catalyst tags and polarity index ($0.005 Base USDC).",
+      },
+      {
+        path: "/api/fx-rates",
+        method: "GET",
+        priceUsd: "0.003",
+        amountAtomic: PRICING.fxRatesAtomic,
+        description:
+          "Live 160+ fiat currency and crypto parity FX conversion matrix ($0.003 Base USDC).",
+      },
+    ],
+    freeEndpoints: [
+      "/api/health",
+      "/api/sample/market",
+      "/api/sample/sentiment",
+      "/api/sample/fx",
+      "/api/sample-kit",
+      "/api/kit-manifest",
+      "/mcp",
+    ],
+  };
+}
+
+export function buildOpenApiSpec(baseUrl) {
+  return {
+    openapi: "3.1.0",
+    info: {
+      title: SERVICE_NAME,
+      version: SERVICE_VERSION,
+      description:
+        "Zero-API-key Crypto Spot, 7-Day Fear & Greed Regime, Multi-Source News Sentiment & 160+ FX Conversion Oracle for autonomous agents and trading bots.",
+      "x-guidance":
+        "Use FREE /api/sample/market, /api/sample/sentiment, /api/sample/fx for previews. Use PAID /api/market-pulse ($0.005), /api/news-sentiment ($0.005), or /api/fx-rates ($0.003) via Base USDC x402 for custom symbols, topics, and amounts.",
+      contact: {
+        name: "GeWenbo (gewenbo.eth)",
+        url: "https://psyverse.fun/payment",
+      },
+    },
+    servers: [{ url: baseUrl }],
+    paths: {
+      "/api/health": {
+        get: { operationId: "healthCheck", summary: "Service health", security: [], responses: { 200: { description: "OK" } } },
+      },
+      "/api/sample/market": {
+        get: {
+          operationId: "sampleMarketPulse",
+          summary: "Free live BTC/ETH/SOL spot + 7-day Fear & Greed regime preview",
+          security: [],
+          responses: { 200: { description: "Live spot + Fear & Greed regime snapshot" } },
+        },
+      },
+      "/api/sample/sentiment": {
+        get: {
+          operationId: "sampleNewsSentiment",
+          summary: "Free live crypto & AI news sentiment preview",
+          security: [],
+          responses: { 200: { description: "Headline sentiment breakdown" } },
+        },
+      },
+      "/api/sample/fx": {
+        get: {
+          operationId: "sampleFxRates",
+          summary: "Free live USD fiat & crypto FX parity preview",
+          security: [],
+          responses: { 200: { description: "FX conversion matrix" } },
+        },
+      },
+      "/api/market-pulse": {
+        get: {
+          operationId: "getMarketPulseX402",
+          summary: "Live multi-venue crypto spot + 7d Fear & Greed regime ($0.005 Base USDC via x402)",
+          "x-payment-info": {
+            protocols: [{ x402: { network: "eip155:8453", asset: "USDC" } }],
+            price: { mode: "fixed", amount: "0.005", currency: "USD" },
+          },
+          parameters: [
+            { name: "symbols", in: "query", required: false, schema: { type: "string", default: "BTC,ETH,SOL,USDC" } },
+          ],
+          responses: {
+            200: { description: "Spot prices, Fear & Greed history, regime, SHA-256 auditReceipt" },
+            402: { description: "x402 Payment Required" },
+          },
+        },
+      },
+      "/api/news-sentiment": {
+        get: {
+          operationId: "getNewsSentimentX402",
+          summary: "Live crypto/AI news feed + deterministic catalyst sentiment index ($0.005 Base USDC via x402)",
+          "x-payment-info": {
+            protocols: [{ x402: { network: "eip155:8453", asset: "USDC" } }],
+            price: { mode: "fixed", amount: "0.005", currency: "USD" },
+          },
+          parameters: [
+            { name: "topic", in: "query", required: false, schema: { type: "string", default: "crypto" } },
+            { name: "limit", in: "query", required: false, schema: { type: "integer", default: 12 } },
+          ],
+          responses: {
+            200: { description: "Scored headlines + aggregate sentimentIndex" },
+            402: { description: "x402 Payment Required" },
+          },
+        },
+      },
+      "/api/fx-rates": {
+        get: {
+          operationId: "getFxRatesX402",
+          summary: "Live 160+ fiat & crypto FX conversion oracle ($0.003 Base USDC via x402)",
+          "x-payment-info": {
+            protocols: [{ x402: { network: "eip155:8453", asset: "USDC" } }],
+            price: { mode: "fixed", amount: "0.003", currency: "USD" },
+          },
+          parameters: [
+            { name: "base", in: "query", required: false, schema: { type: "string", default: "USD" } },
+            { name: "targets", in: "query", required: false, schema: { type: "string", default: "EUR,GBP,JPY,CNY,SGD,BTC,ETH,SOL" } },
+            { name: "amount", in: "query", required: false, schema: { type: "number", default: 1 } },
+          ],
+          responses: {
+            200: { description: "Cross-rates & converted amounts" },
+            402: { description: "x402 Payment Required" },
+          },
+        },
+      },
+      "/api/verify-tx": {
+        post: {
+          operationId: "verifyKitOrder",
+          summary: "Verify 5-chain USDC/USDT txHash ($19+) and issue MarketPulse Quant Kit ZIP token",
+          security: [],
+          responses: { 200: { description: "Kit token issued" } },
+        },
+      },
+    },
+  };
+}
+
+export function buildMcpDiscovery(baseUrl) {
+  return {
+    mcpVersion: "2024-11-05",
+    name: SERVICE_NAME,
+    serverId: SERVICE_ID,
+    version: SERVICE_VERSION,
+    transport: "streamable-http",
+    endpoint: `${baseUrl}/mcp`,
+    openapi: `${baseUrl}/openapi.json`,
+    x402: `${baseUrl}/.well-known/x402.json`,
+    tools: [
+      "get_market_pulse",
+      "score_news_headlines",
+      "get_fx_parity",
+      "get_market_pulse_paid",
+      "get_news_sentiment_paid",
+    ],
+  };
+}
+
+export function buildLlmsTxt(baseUrl) {
+  return [
+    `# ${SERVICE_NAME}`,
+    "",
+    "> Zero-API-key Crypto Spot, 7-Day Fear & Greed Regime, Multi-Source News Sentiment & 160+ FX Conversion Oracle for autonomous agents and trading systems.",
+    "",
+    "## Free Endpoints",
+    `- Web Dashboard UI: ${baseUrl}/`,
+    `- Shareable Market Pulse Report: ${baseUrl}/report?symbols=BTC,ETH,SOL`,
+    `- Embeddable Regime Badge (SVG): ${baseUrl}/badge.svg?symbols=BTC,ETH,SOL`,
+    `- Live Market Regime Preview: ${baseUrl}/api/sample/market`,
+    `- Live News Sentiment Preview: ${baseUrl}/api/sample/sentiment`,
+    `- Live FX Parity Preview: ${baseUrl}/api/sample/fx`,
+    `- Free 2-File Sample Kit ZIP: ${baseUrl}/api/sample-kit`,
+    `- Remote MCP (Streamable HTTP): ${baseUrl}/mcp`,
+    `- MCP Discovery: ${baseUrl}/.well-known/mcp.json`,
+    `- OpenAPI Spec: ${baseUrl}/openapi.json`,
+    "",
+    "## Paid Endpoints (x402 Base USDC)",
+    `- Crypto Spot + 7d Fear & Greed Regime ($0.005 USDC): ${baseUrl}/api/market-pulse?symbols=BTC,ETH,SOL,USDC`,
+    `- Crypto/AI News Sentiment ($0.005 USDC): ${baseUrl}/api/news-sentiment?topic=crypto&limit=12`,
+    `- 160+ Fiat & Crypto FX Oracle ($0.003 USDC): ${baseUrl}/api/fx-rates?base=USD&targets=EUR,GBP,JPY,CNY,BTC,ETH&amount=1000`,
+    "",
+    "## MarketPulse Quant Feed Kit ($19 USDC/USDT on 5 chains or PayPal)",
+    `- Bundle Manifest: ${baseUrl}/api/kit-manifest`,
+    `- On-Chain Verify: POST ${baseUrl}/api/verify-tx`,
+    `- Sovereign Payment Portal: https://psyverse.fun/payment`,
+    "",
+    "## Quant & Feed Guides",
+    ...MARKETPULSE_GUIDES.map((g) => `- ${g.title}: ${baseUrl}/guides/${g.slug}`),
+    "",
+  ].join("\n");
+}
+
+export function buildSitemapXml(baseUrl) {
+  const urls = [`${baseUrl}/`, `${baseUrl}/report`, ...MARKETPULSE_GUIDES.map((g) => `${baseUrl}/guides/${g.slug}`)];
+  return [
+    '<?xml version="1.0" encoding="UTF-8"?>',
+    '<urlset xmlns="http://www.sitemaps.org/schemas/sitemap/0.9">',
+    ...urls.map((u) => `  <url><loc>${u}</loc><changefreq>weekly</changefreq></url>`),
+    "</urlset>",
+  ].join("\n");
+}
+
+export function buildRobotsTxt(baseUrl) {
+  return [
+    "User-agent: *",
+    "Allow: /",
+    "User-agent: GPTBot",
+    "Allow: /",
+    "User-agent: ClaudeBot",
+    "Allow: /",
+    "User-agent: PerplexityBot",
+    "Allow: /",
+    `Sitemap: ${baseUrl}/sitemap.xml`,
+    "",
+  ].join("\n");
+}

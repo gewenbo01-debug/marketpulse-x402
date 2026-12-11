@@ -1,0 +1,117 @@
+#!/usr/bin/env node
+/**
+ * MarketPulse x402 CLI & local stdio MCP server.
+ * Usage:
+ *   marketpulse-x402 --stdio
+ *   marketpulse-x402 --market [--symbols BTC,ETH,SOL]
+ *   marketpulse-x402 --sentiment [--topic crypto]
+ *   marketpulse-x402 --fx [--base USD --targets EUR,GBP,JPY,BTC --amount 1000]
+ *   marketpulse-x402 --preset bull-catalyst-news
+ */
+
+import readline from "node:readline";
+import { CANONICAL_URL } from "../src/config.js";
+import {
+  analyzeSentimentCorpus,
+  classifyMarketRegime,
+  fetchFxRates,
+  fetchMarketPulse,
+  fetchNewsSentiment,
+  MARKET_PRESETS,
+} from "../src/marketEngine.js";
+import { handleMcpRequest } from "../src/mcp.js";
+
+function parseArgs(argv) {
+  const opts = { stdio: false, mode: null };
+  for (let i = 0; i < argv.length; i += 1) {
+    const a = argv[i];
+    if (a === "--stdio") opts.stdio = true;
+    else if (a === "--market") opts.mode = "market";
+    else if (a === "--sentiment") opts.mode = "sentiment";
+    else if (a === "--fx") opts.mode = "fx";
+    else if (a === "--preset" && argv[i + 1]) {
+      opts.mode = "preset";
+      opts.preset = argv[++i];
+    } else if (a === "--symbols" && argv[i + 1]) opts.symbols = argv[++i];
+    else if (a === "--topic" && argv[i + 1]) opts.topic = argv[++i];
+    else if (a === "--base" && argv[i + 1]) opts.base = argv[++i];
+    else if (a === "--targets" && argv[i + 1]) opts.targets = argv[++i];
+    else if (a === "--amount" && argv[i + 1]) opts.amount = Number(argv[++i]);
+    else if (a === "--help" || a === "-h") opts.help = true;
+  }
+  return opts;
+}
+
+async function runStdio() {
+  const rl = readline.createInterface({ input: process.stdin, crlfDelay: Infinity });
+  for await (const line of rl) {
+    const trimmed = line.trim();
+    if (!trimmed) continue;
+    try {
+      const req = JSON.parse(trimmed);
+      const res = await handleMcpRequest({ body: req, headers: {}, baseUrl: CANONICAL_URL });
+      if (req.id !== undefined && req.id !== null) {
+        process.stdout.write(`${JSON.stringify(res.body)}\n`);
+      }
+    } catch (err) {
+      process.stdout.write(
+        `${JSON.stringify({ jsonrpc: "2.0", id: null, error: { code: -32700, message: err.message } })}\n`
+      );
+    }
+  }
+}
+
+async function main() {
+  const opts = parseArgs(process.argv.slice(2));
+  if (opts.help) {
+    console.log(
+      [
+        "MarketPulse x402 — Crypto Spot, Fear & Greed, News Sentiment & FX CLI + stdio MCP",
+        "",
+        "Options:",
+        "  --stdio                  Run local stdio MCP server",
+        "  --market                 Fetch live spot prices + 7d Fear & Greed regime",
+        "  --sentiment              Fetch live CoinDesk/HN news sentiment & catalyst tags",
+        "  --fx                     Fetch live 160+ fiat & crypto FX parity rates",
+        "  --preset <name>          Offline deterministic preset (extreme-fear-btc | bull-catalyst-news | usd-global-fx)",
+        "  --symbols <list>         Crypto tickers (default BTC,ETH,SOL,USDC)",
+        "  --topic <kw>             News topic (default crypto)",
+        "  --base <code>            FX base currency (default USD)",
+        "  --targets <list>         FX target currencies",
+        "  --amount <num>           FX conversion amount (default 1000)",
+      ].join("\n")
+    );
+    return;
+  }
+
+  if (opts.stdio) {
+    await runStdio();
+    return;
+  }
+
+  let output;
+  if (opts.mode === "preset") {
+    const p = MARKET_PRESETS[opts.preset || "bull-catalyst-news"];
+    if (!p) throw new Error(`Unknown preset: ${opts.preset}`);
+    if (p.headlines) output = analyzeSentimentCorpus(p.headlines, "preset");
+    else if (p.fngValue !== undefined) output = { preset: opts.preset, ...classifyMarketRegime(p.fngValue, p.btcChange24h) };
+    else output = p;
+  } else if (opts.mode === "sentiment") {
+    output = await fetchNewsSentiment({ topic: opts.topic || "crypto", limit: 10 });
+  } else if (opts.mode === "fx") {
+    output = await fetchFxRates({
+      base: opts.base || "USD",
+      targets: opts.targets || "EUR,GBP,JPY,CNY,BTC,ETH",
+      amount: opts.amount || 1000,
+    });
+  } else {
+    output = await fetchMarketPulse({ symbols: opts.symbols || "BTC,ETH,SOL,USDC" });
+  }
+
+  console.log(JSON.stringify(output, null, 2));
+}
+
+main().catch((err) => {
+  console.error(err.message);
+  process.exit(1);
+});

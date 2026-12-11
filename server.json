@@ -1,0 +1,17 @@
+{
+  "$schema": "https://static.modelcontextprotocol.io/schemas/2025-12-11/server.schema.json",
+  "name": "io.github.gewenbo01-debug/marketpulse-x402",
+  "title": "MarketPulse x402 — Crypto Fear & Greed, Spot, News Sentiment & FX Oracle",
+  "description": "Zero-key live crypto spot prices, 7-day Fear & Greed regime, news sentiment scoring, and 160+ FX conversion rates via MCP and x402 Base USDC.",
+  "repository": {
+    "url": "https://github.com/gewenbo01-debug/marketpulse-x402",
+    "source": "github"
+  },
+  "version": "1.0.0",
+  "remotes": [
+    {
+      "type": "streamable-http",
+      "url": "https://market.psyverse.fun/mcp"
+    }
+  ]
+}

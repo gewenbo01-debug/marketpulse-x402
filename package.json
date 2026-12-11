@@ -1,0 +1,29 @@
+{
+  "name": "marketpulse-x402",
+  "version": "1.0.0",
+  "description": "Zero-API-key Crypto Spot, 7d Fear & Greed Regime, Multi-Source News Sentiment & 160+ FX Oracle (Remote MCP, CLI, shareable reports, $19 Quant Feed Kit & x402 Base USDC).",
+  "type": "module",
+  "main": "server.js",
+  "bin": {
+    "marketpulse-x402": "./bin/cli.mjs"
+  },
+  "scripts": {
+    "start": "node server.js",
+    "test": "node test/verify.mjs"
+  },
+  "keywords": [
+    "crypto-prices",
+    "fear-and-greed",
+    "news-sentiment",
+    "fx-rates",
+    "trading-agent",
+    "x402",
+    "mcp",
+    "base-usdc"
+  ],
+  "author": "GeWenbo (gewenbo.eth)",
+  "license": "MIT",
+  "engines": {
+    "node": ">=20"
+  }
+}
