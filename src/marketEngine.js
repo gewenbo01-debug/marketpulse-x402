@@ -754,3 +754,199 @@ export async function fetchFxRates({ base = "USD", targets = "EUR,GBP,JPY,CNY,SG
   });
   return out;
 }
+
+export const LLAMA_CHAINS = new Set([
+  "ethereum",
+  "base",
+  "arbitrum",
+  "optimism",
+  "polygon",
+  "bsc",
+  "avax",
+  "solana",
+]);
+
+export function normalizeUnixTimestamp(rawTs, defaultDaysAgo = 7) {
+  if (rawTs === undefined || rawTs === null || String(rawTs).trim() === "") {
+    return Math.floor(Date.now() / 1000) - defaultDaysAgo * 86400;
+  }
+  const s = String(rawTs).trim();
+  let ts;
+  if (/^\d+$/.test(s)) {
+    ts = Number(s);
+    if (ts > 1e12) ts = Math.floor(ts / 1000);
+  } else {
+    const parsed = Date.parse(s);
+    if (!Number.isFinite(parsed)) {
+      throw new Error(`Invalid timestamp: ${rawTs}. Pass Unix seconds or ISO-8601 UTC date.`);
+    }
+    ts = Math.floor(parsed / 1000);
+  }
+  const maxAllowed = Math.floor(Date.now() / 1000) + 300;
+  if (!Number.isFinite(ts) || ts < 1388534400 || ts > maxAllowed) {
+    throw new Error("Timestamp must be between 2014-01-01 and current UTC time");
+  }
+  return ts;
+}
+
+export function normalizeLlamaCoins(rawCoins) {
+  const rawList = Array.isArray(rawCoins)
+    ? rawCoins
+    : String(rawCoins || "BTC,ETH,SOL")
+        .split(",")
+        .map((c) => c.trim())
+        .filter(Boolean);
+
+  if (rawList.length === 0) return ["coingecko:bitcoin", "coingecko:ethereum", "coingecko:solana"];
+  if (rawList.length > 15) {
+    throw new Error("Maximum 15 coins per historical batch request");
+  }
+
+  const normalized = [];
+  for (const item of rawList) {
+    const upper = item.toUpperCase();
+    if (SYMBOL_TO_COINGECKO[upper]) {
+      const id = `coingecko:${SYMBOL_TO_COINGECKO[upper]}`;
+      if (!normalized.includes(id)) normalized.push(id);
+      continue;
+    }
+    const clean = item.trim();
+    if (/^coingecko:[a-z0-9-]{2,64}$/i.test(clean)) {
+      const id = clean.toLowerCase();
+      if (!normalized.includes(id)) normalized.push(id);
+      continue;
+    }
+    if (/^(ethereum|base|arbitrum|optimism|polygon|bsc|avax):0x[a-fA-F0-9]{40}$/i.test(clean)) {
+      const [ch, addr] = clean.split(":");
+      const id = `${ch.toLowerCase()}:${addr.toLowerCase()}`;
+      if (!normalized.includes(id)) normalized.push(id);
+      continue;
+    }
+    if (/^solana:[1-9A-HJ-NP-Za-km-z]{32,44}$/.test(clean)) {
+      if (!normalized.includes(clean)) normalized.push(clean);
+      continue;
+    }
+    throw new Error(
+      `Unsupported coin identifier: ${item}. Use ticker (BTC,ETH,SOL), coingecko:<id>, or <chain>:0x<address>.`
+    );
+  }
+  return normalized;
+}
+
+export function normalizeLlamaChains(rawChains) {
+  const list = Array.isArray(rawChains)
+    ? rawChains
+    : String(rawChains || "base")
+        .split(",")
+        .map((s) => s.trim().toLowerCase())
+        .filter(Boolean);
+  if (list.length === 0) return ["base"];
+  if (list.length > 6) {
+    throw new Error("Maximum 6 chains per block-timestamp request");
+  }
+  const out = [];
+  for (const c of list) {
+    if (!LLAMA_CHAINS.has(c)) {
+      throw new Error(`Unsupported chain: ${c}. Supported: ${[...LLAMA_CHAINS].join(", ")}`);
+    }
+    if (!out.includes(c)) out.push(c);
+  }
+  return out;
+}
+
+export async function fetchHistoricalPrices({ coins = "BTC,ETH,SOL", timestamp = null, includeCurrent = true } = {}) {
+  const coinIds = normalizeLlamaCoins(coins);
+  const ts = normalizeUnixTimestamp(timestamp, 7);
+  const joined = coinIds.join(",");
+  const cacheKey = `hist:${ts}:${joined}:${includeCurrent ? 1 : 0}`;
+  const cached = getCached(cacheKey);
+  if (cached) return cached;
+
+  const histUrl = `https://coins.llama.fi/prices/historical/${ts}/${encodeURIComponent(joined)}`;
+  const currUrl = `https://coins.llama.fi/prices/current/${encodeURIComponent(joined)}`;
+
+  const [histJson, currJson] = await Promise.all([
+    fetchJsonWithTimeout(histUrl, 6000),
+    includeCurrent ? fetchJsonWithTimeout(currUrl, 6000).catch(() => null) : Promise.resolve(null),
+  ]);
+
+  const histCoins = histJson?.coins || {};
+  const currCoins = currJson?.coins || {};
+  const items = [];
+  for (const id of coinIds) {
+    const h = histCoins[id];
+    if (!h || typeof h.price !== "number") continue;
+    const c = currCoins[id];
+    const currentUsd = typeof c?.price === "number" ? c.price : null;
+    const deltaUsd = currentUsd !== null ? Number((currentUsd - h.price).toFixed(6)) : null;
+    const deltaPct =
+      currentUsd !== null && h.price > 0 ? Number((((currentUsd - h.price) / h.price) * 100).toFixed(4)) : null;
+    items.push({
+      coin: id,
+      symbol: h.symbol || id.split(":")[1]?.toUpperCase(),
+      historicalUsd: h.price,
+      confidence: h.confidence ?? null,
+      matchedTimestamp: h.timestamp ?? ts,
+      timestampDeltaSec: typeof h.timestamp === "number" ? h.timestamp - ts : 0,
+      currentUsd,
+      deltaUsd,
+      deltaPct,
+    });
+  }
+
+  if (items.length === 0) {
+    throw new Error("No historical prices returned for requested coins and timestamp");
+  }
+
+  const out = {
+    service: "marketpulse-x402",
+    endpoint: "/api/historical-prices",
+    fetchedAtUtc: new Date().toISOString(),
+    requestedTimestamp: ts,
+    requestedIsoUtc: new Date(ts * 1000).toISOString(),
+    source: "coins.llama.fi",
+    count: items.length,
+    coins: items,
+  };
+  out.auditReceipt = buildReceipt({ ts, items });
+  setCached(cacheKey, out, 120_000);
+  return out;
+}
+
+export async function fetchBlockByTimestamp({ chain = "base", timestamp = null } = {}) {
+  const chains = normalizeLlamaChains(chain);
+  const ts = normalizeUnixTimestamp(timestamp, 7);
+  const cacheKey = `block:${ts}:${chains.join(",")}`;
+  const cached = getCached(cacheKey);
+  if (cached) return cached;
+
+  const blocks = await Promise.all(
+    chains.map(async (ch) => {
+      const json = await fetchJsonWithTimeout(`https://coins.llama.fi/block/${ch}/${ts}`, 6000);
+      if (typeof json?.height !== "number") {
+        throw new Error(`No block height returned for ${ch} at ${ts}`);
+      }
+      const blockTs = Number(json.timestamp || ts);
+      return {
+        chain: ch,
+        height: json.height,
+        blockTimestamp: blockTs,
+        blockIsoUtc: new Date(blockTs * 1000).toISOString(),
+        deltaSec: blockTs - ts,
+      };
+    })
+  );
+
+  const out = {
+    service: "marketpulse-x402",
+    endpoint: "/api/block-timestamp",
+    fetchedAtUtc: new Date().toISOString(),
+    requestedTimestamp: ts,
+    requestedIsoUtc: new Date(ts * 1000).toISOString(),
+    source: "coins.llama.fi",
+    blocks,
+  };
+  out.auditReceipt = buildReceipt({ ts, blocks });
+  setCached(cacheKey, out, 300_000);
+  return out;
+}

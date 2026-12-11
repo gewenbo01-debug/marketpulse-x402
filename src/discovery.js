@@ -15,6 +15,8 @@ export function buildX402Discovery(baseUrl) {
       `${baseUrl}/api/market-pulse`,
       `${baseUrl}/api/news-sentiment`,
       `${baseUrl}/api/fx-rates`,
+      `${baseUrl}/api/historical-prices`,
+      `${baseUrl}/api/block-timestamp`,
     ],
     endpoints: [
       {
@@ -41,12 +43,30 @@ export function buildX402Discovery(baseUrl) {
         description:
           "Live 160+ fiat currency and crypto parity FX conversion matrix ($0.003 Base USDC).",
       },
+      {
+        path: "/api/historical-prices",
+        method: "GET",
+        priceUsd: "0.004",
+        amountAtomic: PRICING.historicalPricesAtomic,
+        description:
+          "Batch historical token prices at any Unix/ISO timestamp + live delta % via DefiLlama ($0.004 Base USDC).",
+      },
+      {
+        path: "/api/block-timestamp",
+        method: "GET",
+        priceUsd: "0.003",
+        amountAtomic: PRICING.blockTimestampAtomic,
+        description:
+          "Exact EVM/L2/Solana block height for any Unix/ISO timestamp across Base, Ethereum, Arbitrum, Polygon, Optimism ($0.003 Base USDC).",
+      },
     ],
     freeEndpoints: [
       "/api/health",
       "/api/sample/market",
       "/api/sample/sentiment",
       "/api/sample/fx",
+      "/api/sample/historical",
+      "/api/sample/block",
       "/api/sample-kit",
       "/api/kit-manifest",
       "/mcp",
@@ -152,6 +172,42 @@ export function buildOpenApiSpec(baseUrl) {
           },
         },
       },
+      "/api/historical-prices": {
+        get: {
+          operationId: "getHistoricalPricesX402",
+          summary: "Batch historical token prices & delta % at timestamp via DefiLlama ($0.004 Base USDC via x402)",
+          "x-payment-info": {
+            protocols: [{ x402: { network: "eip155:8453", asset: "USDC" } }],
+            price: { mode: "fixed", amount: "0.004", currency: "USD" },
+          },
+          parameters: [
+            { name: "coins", in: "query", required: false, schema: { type: "string", default: "BTC,ETH,SOL" } },
+            { name: "timestamp", in: "query", required: false, schema: { type: "string", description: "Unix seconds or ISO-8601 date" } },
+          ],
+          responses: {
+            200: { description: "Historical USD prices, confidence, and delta vs spot" },
+            402: { description: "x402 Payment Required" },
+          },
+        },
+      },
+      "/api/block-timestamp": {
+        get: {
+          operationId: "getBlockByTimestampX402",
+          summary: "Exact EVM/L2/Solana block height for Unix/ISO timestamp via DefiLlama ($0.003 Base USDC via x402)",
+          "x-payment-info": {
+            protocols: [{ x402: { network: "eip155:8453", asset: "USDC" } }],
+            price: { mode: "fixed", amount: "0.003", currency: "USD" },
+          },
+          parameters: [
+            { name: "chain", in: "query", required: false, schema: { type: "string", default: "base" } },
+            { name: "timestamp", in: "query", required: false, schema: { type: "string", description: "Unix seconds or ISO-8601 date" } },
+          ],
+          responses: {
+            200: { description: "Block heights and timestamp deltas across requested chains" },
+            402: { description: "x402 Payment Required" },
+          },
+        },
+      },
       "/api/verify-tx": {
         post: {
           operationId: "verifyKitOrder",
@@ -178,6 +234,8 @@ export function buildMcpDiscovery(baseUrl) {
       "get_market_pulse",
       "score_news_headlines",
       "get_fx_parity",
+      "get_historical_token_prices",
+      "get_block_by_timestamp",
       "get_market_pulse_paid",
       "get_news_sentiment_paid",
     ],
@@ -197,6 +255,8 @@ export function buildLlmsTxt(baseUrl) {
     `- Live Market Regime Preview: ${baseUrl}/api/sample/market`,
     `- Live News Sentiment Preview: ${baseUrl}/api/sample/sentiment`,
     `- Live FX Parity Preview: ${baseUrl}/api/sample/fx`,
+    `- Live Historical Token Prices Preview: ${baseUrl}/api/sample/historical`,
+    `- Live Block-by-Timestamp Preview: ${baseUrl}/api/sample/block`,
     `- Free 2-File Sample Kit ZIP: ${baseUrl}/api/sample-kit`,
     `- Remote MCP (Streamable HTTP): ${baseUrl}/mcp`,
     `- MCP Discovery: ${baseUrl}/.well-known/mcp.json`,
@@ -206,6 +266,8 @@ export function buildLlmsTxt(baseUrl) {
     `- Crypto Spot + 7d Fear & Greed Regime ($0.005 USDC): ${baseUrl}/api/market-pulse?symbols=BTC,ETH,SOL,USDC`,
     `- Crypto/AI News Sentiment ($0.005 USDC): ${baseUrl}/api/news-sentiment?topic=crypto&limit=12`,
     `- 160+ Fiat & Crypto FX Oracle ($0.003 USDC): ${baseUrl}/api/fx-rates?base=USD&targets=EUR,GBP,JPY,CNY,BTC,ETH&amount=1000`,
+    `- Batch Historical Token Prices ($0.004 USDC): ${baseUrl}/api/historical-prices?coins=BTC,ETH,SOL&timestamp=1733875200`,
+    `- Multi-Chain Block by Timestamp ($0.003 USDC): ${baseUrl}/api/block-timestamp?chain=base,ethereum&timestamp=1733875200`,
     "",
     "## MarketPulse Quant Feed Kit ($19 USDC/USDT on 5 chains or PayPal)",
     `- Bundle Manifest: ${baseUrl}/api/kit-manifest`,

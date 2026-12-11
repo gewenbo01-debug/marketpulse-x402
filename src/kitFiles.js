@@ -62,7 +62,7 @@ export function buildQuantKitFiles() {
   return [
     {
       name: "README.md",
-      content: `# MarketPulse Quant & Agent Feed Kit (v1.0)
+      content: `# MarketPulse Quant & Agent Feed Kit (v1.1)
 
 Zero external npm dependencies (Node.js >= 20).
 
@@ -71,9 +71,10 @@ Zero external npm dependencies (Node.js >= 20).
 2. \`fear-greed-regime.mjs\` — 7-day Fear & Greed momentum + volatility regime classifier
 3. \`news-sentiment-scorer.mjs\` — Deterministic RSS/HN catalyst & polarity lexicon engine
 4. \`fx-parity-oracle.mjs\` — 160+ fiat & crypto cross-rate converter
-5. \`x402-feed-paywall.mjs\` — Base USDC HTTP 402 middleware (PayAI v1+v2 compatible)
-6. \`stdio-mcp-server.mjs\` — Ready-to-wire local stdio MCP server for Claude / Cursor / LangGraph
-7. \`regime-alert-cron.yml\` — GitHub Actions hourly extreme-fear & catalyst alert workflow
+5. \`defillama-historical-oracle.mjs\` — Batch historical token prices & EVM block-by-timestamp resolver
+6. \`x402-feed-paywall.mjs\` — Base USDC HTTP 402 middleware (PayAI v1+v2 compatible)
+7. \`stdio-mcp-server.mjs\` — Ready-to-wire local stdio MCP server for Claude / Cursor / LangGraph
+8. \`regime-alert-cron.yml\` — GitHub Actions hourly extreme-fear & catalyst alert workflow
 `,
     },
     {
@@ -206,6 +207,26 @@ for await (const line of rl) {
     const [spots, fng] = await Promise.all([fetchMultiVenueSpots(), getFearGreedRegime()]);
     process.stdout.write(JSON.stringify({ jsonrpc: "2.0", id: req.id, result: { content: [{ type: "text", text: JSON.stringify({ spots, fng }) }] } }) + "\\n");
   }
+}
+`,
+    },
+    {
+      name: "defillama-historical-oracle.mjs",
+      content: `/**
+ * Zero-key Batch Historical Token Prices & Block-by-Timestamp via DefiLlama
+ */
+export async function getHistoricalBatch(coins = ["coingecko:bitcoin", "coingecko:ethereum"], unixTs) {
+  const ts = unixTs || Math.floor(Date.now() / 1000) - 7 * 86400;
+  const res = await fetch(\`https://coins.llama.fi/prices/historical/\${ts}/\${encodeURIComponent(coins.join(","))}\`);
+  if (!res.ok) throw new Error(\`DefiLlama HTTP \${res.status}\`);
+  return await res.json();
+}
+
+export async function getBlockAtTimestamp(chain = "base", unixTs) {
+  const ts = unixTs || Math.floor(Date.now() / 1000) - 7 * 86400;
+  const res = await fetch(\`https://coins.llama.fi/block/\${chain}/\${ts}\`);
+  if (!res.ok) throw new Error(\`DefiLlama block HTTP \${res.status}\`);
+  return await res.json();
 }
 `,
     },

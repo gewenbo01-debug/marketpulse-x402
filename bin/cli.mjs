@@ -14,7 +14,9 @@ import { CANONICAL_URL } from "../src/config.js";
 import {
   analyzeSentimentCorpus,
   classifyMarketRegime,
+  fetchBlockByTimestamp,
   fetchFxRates,
+  fetchHistoricalPrices,
   fetchMarketPulse,
   fetchNewsSentiment,
   MARKET_PRESETS,
@@ -29,10 +31,15 @@ function parseArgs(argv) {
     else if (a === "--market") opts.mode = "market";
     else if (a === "--sentiment") opts.mode = "sentiment";
     else if (a === "--fx") opts.mode = "fx";
+    else if (a === "--historical") opts.mode = "historical";
+    else if (a === "--block") opts.mode = "block";
     else if (a === "--preset" && argv[i + 1]) {
       opts.mode = "preset";
       opts.preset = argv[++i];
     } else if (a === "--symbols" && argv[i + 1]) opts.symbols = argv[++i];
+    else if (a === "--coins" && argv[i + 1]) opts.coins = argv[++i];
+    else if (a === "--ts" && argv[i + 1]) opts.ts = argv[++i];
+    else if (a === "--chain" && argv[i + 1]) opts.chain = argv[++i];
     else if (a === "--topic" && argv[i + 1]) opts.topic = argv[++i];
     else if (a === "--base" && argv[i + 1]) opts.base = argv[++i];
     else if (a === "--targets" && argv[i + 1]) opts.targets = argv[++i];
@@ -73,8 +80,13 @@ async function main() {
         "  --market                 Fetch live spot prices + 7d Fear & Greed regime",
         "  --sentiment              Fetch live CoinDesk/HN news sentiment & catalyst tags",
         "  --fx                     Fetch live 160+ fiat & crypto FX parity rates",
+        "  --historical             Fetch batch historical token prices via DefiLlama",
+        "  --block                  Resolve EVM/L2/Solana block height for a timestamp",
         "  --preset <name>          Offline deterministic preset (extreme-fear-btc | bull-catalyst-news | usd-global-fx)",
         "  --symbols <list>         Crypto tickers (default BTC,ETH,SOL,USDC)",
+        "  --coins <list>           Historical coins (BTC,ETH or base:0x...)",
+        "  --chain <list>           Block lookup chains (default base,ethereum)",
+        "  --ts <unix|iso>          Unix seconds or ISO-8601 UTC timestamp",
         "  --topic <kw>             News topic (default crypto)",
         "  --base <code>            FX base currency (default USD)",
         "  --targets <list>         FX target currencies",
@@ -103,6 +115,16 @@ async function main() {
       base: opts.base || "USD",
       targets: opts.targets || "EUR,GBP,JPY,CNY,BTC,ETH",
       amount: opts.amount || 1000,
+    });
+  } else if (opts.mode === "historical") {
+    output = await fetchHistoricalPrices({
+      coins: opts.coins || opts.symbols || "BTC,ETH,SOL",
+      timestamp: opts.ts || null,
+    });
+  } else if (opts.mode === "block") {
+    output = await fetchBlockByTimestamp({
+      chain: opts.chain || "base,ethereum",
+      timestamp: opts.ts || null,
     });
   } else {
     output = await fetchMarketPulse({ symbols: opts.symbols || "BTC,ETH,SOL,USDC" });

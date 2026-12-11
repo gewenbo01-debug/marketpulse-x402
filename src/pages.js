@@ -136,6 +136,7 @@ export function renderHomePage(baseUrl = CANONICAL_URL) {
       <div>
         <span class="pill">Zero API Keys</span>
         <span class="pill">7d Fear &amp; Greed + Spot Regime</span>
+        <span class="pill">Historical Prices &amp; Block-by-TS</span>
         <span class="pill">160+ Fiat &amp; Crypto FX</span>
         <span class="pill">x402 Base USDC ($0.003–$0.005)</span>
       </div>
@@ -144,7 +145,7 @@ export function renderHomePage(baseUrl = CANONICAL_URL) {
         After <strong>78 tests</strong> across CoinGecko, Coinbase fallback, Fear &amp; Greed, CoinTelegraph/CoinDesk RSS, HN Algolia, and ExchangeRate feeds, we wired a multi-venue fallback + deterministic catalyst scorer — <strong>so</strong> your agents read live spot regimes, news sentiment, and FX parity in one 40ms call.
       </p>
       <p>
-        Run the live market probe free below, download the <strong>free 2-file sample starter ZIP</strong>, wire <code class="mono">${esc(baseUrl)}/mcp</code>, or unlock the <strong>$19 8-file Quant Feed Kit ZIP</strong> (included inside the <a href="${esc(HUB_URL)}" target="_blank" rel="noopener"><strong>$59 Sovereign AI All-35-Kit Bundle</strong></a>).
+        Run the live market probe free below, download the <strong>free 2-file sample starter ZIP</strong>, wire <code class="mono">${esc(baseUrl)}/mcp</code>, or unlock the <strong>$19 9-file Quant Feed Kit ZIP</strong> (included inside the <a href="${esc(HUB_URL)}" target="_blank" rel="noopener"><strong>$59 Sovereign AI All-35-Kit Bundle</strong></a>).
       </p>
       <div style="display:flex;gap:10px;flex-wrap:wrap;margin-top:12px;">
         <a class="btn" href="#probe">Run Live Feed Probe</a>
@@ -174,6 +175,8 @@ export function renderHomePage(baseUrl = CANONICAL_URL) {
         <button id="runMarketBtn" type="button">Fetch Spot + Fear &amp; Greed</button>
         <button id="runSentBtn" type="button" class="btn-ghost">Fetch News Sentiment</button>
         <button id="runFxBtn" type="button" class="btn-ghost">Fetch FX Parity</button>
+        <button id="runHistBtn" type="button" class="btn-ghost">Fetch Historical Prices</button>
+        <button id="runBlockBtn" type="button" class="btn-ghost">Fetch Block at Timestamp</button>
       </div>
       <div id="probeResult" style="margin-top:16px;">
         <p class="mono">Click any feed button above to inspect live zero-key JSON output and SHA-256 auditReceipt.</p>
@@ -182,13 +185,15 @@ export function renderHomePage(baseUrl = CANONICAL_URL) {
 
     <section class="grid">
       <div class="card">
-        <h2>2. Three Machine-Payable x402 Endpoints</h2>
+        <h2>2. Five Machine-Payable x402 Endpoints</h2>
         <table>
           <thead><tr><th>Endpoint</th><th>Output</th><th>Price</th></tr></thead>
           <tbody>
             <tr><td class="mono">/api/market-pulse</td><td>Spot + 7d F&amp;G + Regime</td><td>$0.005</td></tr>
             <tr><td class="mono">/api/news-sentiment</td><td>RSS/HN Catalyst Index</td><td>$0.005</td></tr>
             <tr><td class="mono">/api/fx-rates</td><td>160+ Fiat &amp; Crypto FX</td><td>$0.003</td></tr>
+            <tr><td class="mono">/api/historical-prices</td><td>DefiLlama Batch History</td><td>$0.004</td></tr>
+            <tr><td class="mono">/api/block-timestamp</td><td>EVM/L2 Block by Time</td><td>$0.003</td></tr>
           </tbody>
         </table>
         <pre class="mono">npx -y github:gewenbo01-debug/marketpulse-x402 --market --symbols BTC,ETH,SOL</pre>
@@ -196,7 +201,7 @@ export function renderHomePage(baseUrl = CANONICAL_URL) {
 
       <div class="card">
         <h2>3. Remote MCP &amp; Local stdio CLI</h2>
-        <p>Wire 5 read-only annotated tools (<code class="mono">get_market_pulse</code>, <code class="mono">score_news_headlines</code>, <code class="mono">get_fx_parity</code>, plus x402 paid tools) into Claude or Cursor:</p>
+        <p>Wire 7 read-only annotated tools (<code class="mono">get_market_pulse</code>, <code class="mono">get_historical_token_prices</code>, <code class="mono">get_block_by_timestamp</code>, <code class="mono">score_news_headlines</code>, <code class="mono">get_fx_parity</code>, plus x402 paid tools) into Claude or Cursor:</p>
         <pre class="mono">{
   "mcpServers": {
     "marketpulse": {
@@ -275,6 +280,13 @@ export function renderHomePage(baseUrl = CANONICAL_URL) {
         const base = (parts[0] || "USD").trim();
         const amt = Number(parts[1] || 1000) || 1000;
         runProbe("/api/sample/fx?base=" + encodeURIComponent(base) + "&amount=" + encodeURIComponent(amt));
+      });
+      document.getElementById("runHistBtn").addEventListener("click", () => {
+        const syms = document.getElementById("symInput").value.trim() || "BTC,ETH,SOL";
+        runProbe("/api/sample/historical?coins=" + encodeURIComponent(syms));
+      });
+      document.getElementById("runBlockBtn").addEventListener("click", () => {
+        runProbe("/api/sample/block?chain=base,ethereum,arbitrum");
       });
       document.getElementById("verifyTxBtn").addEventListener("click", async () => {
         const out = document.getElementById("verifyOut");

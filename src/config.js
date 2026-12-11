@@ -4,7 +4,7 @@
 
 export const SERVICE_ID = "marketpulse-x402";
 export const SERVICE_NAME = "MarketPulse x402";
-export const SERVICE_VERSION = "1.0.0";
+export const SERVICE_VERSION = "1.1.0";
 export const CANONICAL_URL = "https://market.psyverse.fun";
 export const GITHUB_REPO_URL = "https://github.com/gewenbo01-debug/marketpulse-x402";
 export const GLAMA_CONNECTOR_URL = "https://glama.ai/mcp/connectors/io.github.gewenbo01-debug/marketpulse-x402";
@@ -24,6 +24,8 @@ export const PRICING = {
   marketPulseAtomic: "5000", // $0.005 USDC on Base
   newsSentimentAtomic: "5000", // $0.005 USDC on Base
   fxRatesAtomic: "3000", // $0.003 USDC on Base
+  historicalPricesAtomic: "4000", // $0.004 USDC on Base
+  blockTimestampAtomic: "3000", // $0.003 USDC on Base
   quantKitUsd: 19,
   quantKitAtomic: 19_000_000,
 };
@@ -143,7 +145,20 @@ export const MARKETPULSE_GUIDES = [
     faqA: "Yes. Run npx -y github:gewenbo01-debug/marketpulse-x402 --stdio for zero-cost local MCP tools, or connect directly to https://market.psyverse.fun/mcp.",
     bodyParagraphs: [
       "Autonomous finance agents need structured JSON schemas, explicit tool annotations, and verifiable receipts before making rebalance decisions.",
-      "MarketPulse exposes 5 read-only annotated MCP tools both remotely via Streamable HTTP and locally via stdio.",
+      "MarketPulse exposes 7 read-only annotated MCP tools both remotely via Streamable HTTP and locally via stdio.",
+    ],
+  },
+  {
+    slug: "defillama-historical-prices-and-block-timestamp-api",
+    title: "Batch Historical Token Prices & EVM Block-by-Timestamp API (No Keys)",
+    description:
+      "Resolve exact historical USD token prices by contract or ticker plus EVM/L2 block heights for any Unix timestamp across Base, Ethereum, Arbitrum, and Polygon.",
+    keyword: "historical crypto token price by timestamp api",
+    faqQ: "How can AI agents query historical token prices and block numbers at a specific timestamp?",
+    faqA: "Call /api/historical-prices ($0.004 Base USDC) with comma-separated CoinGecko IDs or chain:address pairs and a Unix/ISO timestamp, or /api/block-timestamp ($0.003 Base USDC) for multi-chain block heights.",
+    bodyParagraphs: [
+      "Portfolio backtesters, tax accounting bots, and on-chain forensic agents routinely fail when archive RPC binary searches hit rate limits or missing-key walls.",
+      "MarketPulse wraps zero-key DefiLlama pricing and block-height endpoints with normalized ticker aliases, percentage-change calculation against live spot, and SHA-256 audit receipts.",
     ],
   },
 ];

@@ -5,7 +5,9 @@
 import { PRICING, SERVICE_ID, SERVICE_NAME, SERVICE_VERSION } from "./config.js";
 import {
   analyzeSentimentCorpus,
+  fetchBlockByTimestamp,
   fetchFxRates,
+  fetchHistoricalPrices,
   fetchMarketPulse,
   fetchNewsSentiment,
 } from "./marketEngine.js";
@@ -75,6 +77,46 @@ const TOOL_LIST = [
         base: { type: "string", maxLength: 6, description: "Base currency code (default USD)" },
         targets: { type: "string", maxLength: 180, description: "Comma-separated target currencies (default EUR,GBP,JPY,CNY,BTC,ETH)" },
         amount: { type: "number", minimum: 0.0001, maximum: 1000000000, description: "Amount to convert (default 1)" },
+      },
+    },
+  },
+  {
+    name: "get_historical_token_prices",
+    description:
+      "Fetch batch historical USD token prices at any Unix/ISO timestamp via zero-key DefiLlama Coins API, plus % change vs live spot.",
+    annotations: {
+      title: "Batch Historical Token Prices (DefiLlama)",
+      readOnlyHint: true,
+      destructiveHint: false,
+      idempotentHint: true,
+      openWorldHint: true,
+    },
+    inputSchema: {
+      type: "object",
+      additionalProperties: false,
+      properties: {
+        coins: { type: "string", maxLength: 240, description: "Comma-separated tickers (BTC,ETH,SOL) or chain:0x... pairs" },
+        timestamp: { type: "string", maxLength: 40, description: "Unix seconds or ISO-8601 UTC timestamp (default 7d ago)" },
+      },
+    },
+  },
+  {
+    name: "get_block_by_timestamp",
+    description:
+      "Resolve exact block heights for a Unix/ISO timestamp across Base, Ethereum, Arbitrum, Optimism, Polygon, BSC, Avax, or Solana.",
+    annotations: {
+      title: "Multi-Chain Block Height by Timestamp",
+      readOnlyHint: true,
+      destructiveHint: false,
+      idempotentHint: true,
+      openWorldHint: true,
+    },
+    inputSchema: {
+      type: "object",
+      additionalProperties: false,
+      properties: {
+        chain: { type: "string", maxLength: 100, description: "Chain or comma-separated chains (default base)" },
+        timestamp: { type: "string", maxLength: 40, description: "Unix seconds or ISO-8601 UTC timestamp (default 7d ago)" },
       },
     },
   },
@@ -206,6 +248,48 @@ export async function handleMcpRequest({ body, headers = {}, baseUrl }) {
           base: args.base || "USD",
           targets: args.targets || "EUR,GBP,JPY,CNY,BTC,ETH",
           amount: args.amount || 1,
+        });
+        return {
+          status: 200,
+          body: jsonRpcResult(id, {
+            content: [{ type: "text", text: JSON.stringify(report, null, 2) }],
+            structuredContent: report,
+          }),
+        };
+      } catch (err) {
+        return {
+          status: 200,
+          body: jsonRpcResult(id, { isError: true, content: [{ type: "text", text: err.message }] }),
+        };
+      }
+    }
+
+    if (toolName === "get_historical_token_prices") {
+      try {
+        const report = await fetchHistoricalPrices({
+          coins: args.coins || "BTC,ETH,SOL",
+          timestamp: args.timestamp || null,
+        });
+        return {
+          status: 200,
+          body: jsonRpcResult(id, {
+            content: [{ type: "text", text: JSON.stringify(report, null, 2) }],
+            structuredContent: report,
+          }),
+        };
+      } catch (err) {
+        return {
+          status: 200,
+          body: jsonRpcResult(id, { isError: true, content: [{ type: "text", text: err.message }] }),
+        };
+      }
+    }
+
+    if (toolName === "get_block_by_timestamp") {
+      try {
+        const report = await fetchBlockByTimestamp({
+          chain: args.chain || "base",
+          timestamp: args.timestamp || null,
         });
         return {
           status: 200,

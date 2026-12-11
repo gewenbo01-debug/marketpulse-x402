@@ -8,7 +8,10 @@ import {
   analyzeSentimentCorpus,
   classifyMarketRegime,
   normalizeCurrencyCode,
+  normalizeLlamaChains,
+  normalizeLlamaCoins,
   normalizeSymbols,
+  normalizeUnixTimestamp,
   scoreHeadline,
 } from "../src/marketEngine.js";
 import { routeRequest } from "../src/router.js";
@@ -53,15 +56,27 @@ function testSentimentAndRegime() {
   assert.throws(() => normalizeSymbols("INVALIDCOIN999"), /Unsupported symbol/);
   assert.equal(normalizeCurrencyCode("eur"), "EUR");
   assert.throws(() => normalizeCurrencyCode("X"), /Invalid currency code/);
+
+  assert.deepEqual(normalizeLlamaCoins("BTC,base:0x833589fCD6eDb6E08f4c7C32D4f71b54bdA02913"), [
+    "coingecko:bitcoin",
+    "base:0x833589fcd6edb6e08f4c7c32d4f71b54bda02913",
+  ]);
+  assert.throws(() => normalizeLlamaCoins("badchain:0x123"), /Unsupported coin/);
+  assert.deepEqual(normalizeLlamaChains("base,Ethereum"), ["base", "ethereum"]);
+  assert.throws(() => normalizeLlamaChains("unknownchain"), /Unsupported chain/);
+  assert.equal(normalizeUnixTimestamp("1733875200"), 1733875200);
+  assert.equal(normalizeUnixTimestamp("2024-12-11T00:00:00Z"), 1733875200);
+  assert.throws(() => normalizeUnixTimestamp("not-a-date"), /Invalid timestamp/);
   console.log("PASS testSentimentAndRegime");
 }
 
 function testZipAndMultiChainVerifier() {
   const manifest = getKitManifest();
-  assert.equal(manifest.totalFiles, 8);
+  assert.equal(manifest.totalFiles, 9);
   const proZip = buildZipBuffer();
   assert.equal(proZip.subarray(0, 2).toString("utf8"), "PK");
   assert.ok(proZip.toString("utf8").includes("multi-venue-spot.mjs"));
+  assert.ok(proZip.toString("utf8").includes("defillama-historical-oracle.mjs"));
 
   const sampleZip = buildSampleZipBuffer();
   assert.equal(sampleZip.subarray(0, 2).toString("utf8"), "PK");
@@ -122,7 +137,13 @@ async function testHttpRouter() {
     const zipBuf = Buffer.from(await sampleZip.arrayBuffer());
     assert.equal(zipBuf.subarray(0, 2).toString("utf8"), "PK");
 
-    for (const ep of ["/api/market-pulse", "/api/news-sentiment", "/api/fx-rates"]) {
+    for (const ep of [
+      "/api/market-pulse",
+      "/api/news-sentiment",
+      "/api/fx-rates",
+      "/api/historical-prices",
+      "/api/block-timestamp",
+    ]) {
       const r402 = await fetch(`${base}${ep}`);
       assert.equal(r402.status, 402);
       assert.ok(r402.headers.get("payment-required"));
@@ -132,7 +153,7 @@ async function testHttpRouter() {
     }
 
     const x402Doc = await (await fetch(`${base}/.well-known/x402.json`)).json();
-    assert.equal(x402Doc.resources.length, 3);
+    assert.equal(x402Doc.resources.length, 5);
 
     const mcpList = await fetch(`${base}/mcp`, {
       method: "POST",
@@ -140,7 +161,7 @@ async function testHttpRouter() {
       body: JSON.stringify({ jsonrpc: "2.0", id: 1, method: "tools/list" }),
     });
     const listJson = await mcpList.json();
-    assert.equal(listJson.result.tools.length, 5);
+    assert.equal(listJson.result.tools.length, 7);
     assert.ok(listJson.result.tools.every((t) => t.annotations?.readOnlyHint === true));
 
     const mcpCall = await fetch(`${base}/mcp`, {

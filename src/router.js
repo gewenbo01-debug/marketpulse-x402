@@ -15,12 +15,17 @@ import {
   buildX402Discovery,
 } from "./discovery.js";
 import {
+  fetchBlockByTimestamp,
   fetchFxRates,
+  fetchHistoricalPrices,
   fetchMarketPulse,
   fetchNewsSentiment,
   normalizeCurrencyCode,
+  normalizeLlamaChains,
+  normalizeLlamaCoins,
   normalizeSymbols,
   normalizeTargets,
+  normalizeUnixTimestamp,
 } from "./marketEngine.js";
 import { handleMcpRequest } from "./mcp.js";
 import { renderBadgeSvg, renderGuidePage, renderHomePage, renderReportPage } from "./pages.js";
@@ -292,6 +297,30 @@ export async function routeRequest(req, res) {
     }
   }
 
+  if (pathname === "/api/sample/historical" && method === "GET") {
+    try {
+      const out = await fetchHistoricalPrices({
+        coins: query.coins || "BTC,ETH,SOL",
+        timestamp: query.timestamp || null,
+      });
+      return sendJson(res, 200, out, {}, isHead);
+    } catch (err) {
+      return sendJson(res, 400, { error: err.message }, {}, isHead);
+    }
+  }
+
+  if (pathname === "/api/sample/block" && method === "GET") {
+    try {
+      const out = await fetchBlockByTimestamp({
+        chain: query.chain || "base,ethereum",
+        timestamp: query.timestamp || null,
+      });
+      return sendJson(res, 200, out, {}, isHead);
+    } catch (err) {
+      return sendJson(res, 400, { error: err.message }, {}, isHead);
+    }
+  }
+
   if (pathname === "/api/market-pulse" && (method === "GET" || method === "POST")) {
     let input = { symbols: query.symbols || "BTC,ETH,SOL,USDC" };
     if (method === "POST") {
@@ -410,6 +439,88 @@ export async function routeRequest(req, res) {
         normalizeCurrencyCode(input.base);
         normalizeTargets(input.targets);
         return await fetchFxRates(input);
+      },
+    });
+  }
+
+  if (pathname === "/api/historical-prices" && (method === "GET" || method === "POST")) {
+    let input = {
+      coins: query.coins || "BTC,ETH,SOL",
+      timestamp: query.timestamp || null,
+      includeCurrent: query.includeCurrent !== "false",
+    };
+    if (method === "POST") {
+      try {
+        const body = await readJsonBody(req);
+        input = {
+          coins: body?.coins || input.coins,
+          timestamp: body?.timestamp ?? input.timestamp,
+          includeCurrent: body?.includeCurrent ?? input.includeCurrent,
+        };
+      } catch {}
+    }
+    return handlePaidEndpoint({
+      req,
+      res,
+      isHead,
+      baseUrl,
+      pathname,
+      amountAtomic: PRICING.historicalPricesAtomic,
+      description: "Batch historical token prices by ticker or chain:address at any timestamp via DefiLlama ($0.004 Base USDC)",
+      bazaarMeta: {
+        queryParams: { coins: "BTC,ETH,SOL", timestamp: "1733875200" },
+        querySchema: {
+          type: "object",
+          properties: {
+            coins: { type: "string", description: "Tickers or chain:0x... token IDs (up to 15)" },
+            timestamp: { type: "string", description: "Unix seconds or ISO-8601 date" },
+          },
+        },
+      },
+      validateAndRun: async () => {
+        normalizeLlamaCoins(input.coins);
+        normalizeUnixTimestamp(input.timestamp, 7);
+        return await fetchHistoricalPrices(input);
+      },
+    });
+  }
+
+  if (pathname === "/api/block-timestamp" && (method === "GET" || method === "POST")) {
+    let input = {
+      chain: query.chain || "base",
+      timestamp: query.timestamp || null,
+    };
+    if (method === "POST") {
+      try {
+        const body = await readJsonBody(req);
+        input = {
+          chain: body?.chain || input.chain,
+          timestamp: body?.timestamp ?? input.timestamp,
+        };
+      } catch {}
+    }
+    return handlePaidEndpoint({
+      req,
+      res,
+      isHead,
+      baseUrl,
+      pathname,
+      amountAtomic: PRICING.blockTimestampAtomic,
+      description: "Exact EVM/L2/Solana block height for any Unix/ISO timestamp via DefiLlama ($0.003 Base USDC)",
+      bazaarMeta: {
+        queryParams: { chain: "base,ethereum", timestamp: "1733875200" },
+        querySchema: {
+          type: "object",
+          properties: {
+            chain: { type: "string", description: "Chain or comma-separated chains (base,ethereum,arbitrum,optimism,polygon,bsc,avax,solana)" },
+            timestamp: { type: "string", description: "Unix seconds or ISO-8601 date" },
+          },
+        },
+      },
+      validateAndRun: async () => {
+        normalizeLlamaChains(input.chain);
+        normalizeUnixTimestamp(input.timestamp, 7);
+        return await fetchBlockByTimestamp(input);
       },
     });
   }
