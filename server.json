@@ -1,13 +1,13 @@
 {
   "$schema": "https://static.modelcontextprotocol.io/schemas/2025-12-11/server.schema.json",
   "name": "io.github.gewenbo01-debug/marketpulse-x402",
-  "title": "MarketPulse x402 — Crypto Spot, Historical Prices, Block Timestamp, F&G & FX Oracle",
-  "description": "Zero-key spot, historical token prices, block-by-timestamp, F&G, sentiment & 160+ FX via MCP+x402.",
+  "title": "MarketPulse x402 — Spot, DeFi Protocol TVL, Historical Prices, F&G & FX Oracle",
+  "description": "Zero-key spot, DefiLlama protocol TVL, historical prices, block-by-timestamp, F&G, sentiment & FX.",
   "repository": {
     "url": "https://github.com/gewenbo01-debug/marketpulse-x402",
     "source": "github"
   },
-  "version": "1.1.0",
+  "version": "1.2.0",
   "remotes": [
     {
       "type": "streamable-http",

@@ -17,6 +17,7 @@ export function buildX402Discovery(baseUrl) {
       `${baseUrl}/api/fx-rates`,
       `${baseUrl}/api/historical-prices`,
       `${baseUrl}/api/block-timestamp`,
+      `${baseUrl}/api/protocol-tvl`,
     ],
     endpoints: [
       {
@@ -59,6 +60,14 @@ export function buildX402Discovery(baseUrl) {
         description:
           "Exact EVM/L2/Solana block height for any Unix/ISO timestamp across Base, Ethereum, Arbitrum, Polygon, Optimism ($0.003 Base USDC).",
       },
+      {
+        path: "/api/protocol-tvl",
+        method: "GET",
+        priceUsd: "0.004",
+        amountAtomic: PRICING.protocolTvlAtomic,
+        description:
+          "DeFi protocol historical TVL, 1d/7d/30d deltas, ATH drawdown, MCAP/TVL ratio, and clean per-chain breakdown via DefiLlama ($0.004 Base USDC).",
+      },
     ],
     freeEndpoints: [
       "/api/health",
@@ -67,6 +76,7 @@ export function buildX402Discovery(baseUrl) {
       "/api/sample/fx",
       "/api/sample/historical",
       "/api/sample/block",
+      "/api/sample/protocol",
       "/api/sample-kit",
       "/api/kit-manifest",
       "/mcp",
@@ -208,6 +218,24 @@ export function buildOpenApiSpec(baseUrl) {
           },
         },
       },
+      "/api/protocol-tvl": {
+        get: {
+          operationId: "getProtocolTvlX402",
+          summary: "DeFi protocol historical TVL, 1d/7d/30d deltas & per-chain breakdown via DefiLlama ($0.004 Base USDC via x402)",
+          "x-payment-info": {
+            protocols: [{ x402: { network: "eip155:8453", asset: "USDC" } }],
+            price: { mode: "fixed", amount: "0.004", currency: "USD" },
+          },
+          parameters: [
+            { name: "protocol", in: "query", required: false, schema: { type: "string", default: "aave" } },
+            { name: "days", in: "query", required: false, schema: { type: "integer", default: 30 } },
+          ],
+          responses: {
+            200: { description: "Protocol TVL summary, chain breakdown, ATH drawdown, and historical series" },
+            402: { description: "x402 Payment Required" },
+          },
+        },
+      },
       "/api/verify-tx": {
         post: {
           operationId: "verifyKitOrder",
@@ -236,6 +264,7 @@ export function buildMcpDiscovery(baseUrl) {
       "get_fx_parity",
       "get_historical_token_prices",
       "get_block_by_timestamp",
+      "get_defi_protocol_tvl",
       "get_market_pulse_paid",
       "get_news_sentiment_paid",
     ],
@@ -257,6 +286,7 @@ export function buildLlmsTxt(baseUrl) {
     `- Live FX Parity Preview: ${baseUrl}/api/sample/fx`,
     `- Live Historical Token Prices Preview: ${baseUrl}/api/sample/historical`,
     `- Live Block-by-Timestamp Preview: ${baseUrl}/api/sample/block`,
+    `- Live DeFi Protocol TVL Preview: ${baseUrl}/api/sample/protocol`,
     `- Free 2-File Sample Kit ZIP: ${baseUrl}/api/sample-kit`,
     `- Remote MCP (Streamable HTTP): ${baseUrl}/mcp`,
     `- MCP Discovery: ${baseUrl}/.well-known/mcp.json`,
@@ -268,6 +298,7 @@ export function buildLlmsTxt(baseUrl) {
     `- 160+ Fiat & Crypto FX Oracle ($0.003 USDC): ${baseUrl}/api/fx-rates?base=USD&targets=EUR,GBP,JPY,CNY,BTC,ETH&amount=1000`,
     `- Batch Historical Token Prices ($0.004 USDC): ${baseUrl}/api/historical-prices?coins=BTC,ETH,SOL&timestamp=1733875200`,
     `- Multi-Chain Block by Timestamp ($0.003 USDC): ${baseUrl}/api/block-timestamp?chain=base,ethereum&timestamp=1733875200`,
+    `- DeFi Protocol Historical TVL & Chain Breakdown ($0.004 USDC): ${baseUrl}/api/protocol-tvl?protocol=aave&days=30`,
     "",
     "## MarketPulse Quant Feed Kit ($19 USDC/USDT on 5 chains or PayPal)",
     `- Bundle Manifest: ${baseUrl}/api/kit-manifest`,

@@ -20,9 +20,11 @@ import {
   fetchHistoricalPrices,
   fetchMarketPulse,
   fetchNewsSentiment,
+  fetchProtocolTvl,
   normalizeCurrencyCode,
   normalizeLlamaChains,
   normalizeLlamaCoins,
+  normalizeProtocolSlug,
   normalizeSymbols,
   normalizeTargets,
   normalizeUnixTimestamp,
@@ -321,6 +323,18 @@ export async function routeRequest(req, res) {
     }
   }
 
+  if (pathname === "/api/sample/protocol" && method === "GET") {
+    try {
+      const out = await fetchProtocolTvl({
+        protocol: query.protocol || "aave",
+        days: Number(query.days || 30),
+      });
+      return sendJson(res, 200, out, {}, isHead);
+    } catch (err) {
+      return sendJson(res, 400, { error: err.message }, {}, isHead);
+    }
+  }
+
   if (pathname === "/api/market-pulse" && (method === "GET" || method === "POST")) {
     let input = { symbols: query.symbols || "BTC,ETH,SOL,USDC" };
     if (method === "POST") {
@@ -521,6 +535,51 @@ export async function routeRequest(req, res) {
         normalizeLlamaChains(input.chain);
         normalizeUnixTimestamp(input.timestamp, 7);
         return await fetchBlockByTimestamp(input);
+      },
+    });
+  }
+
+  if (pathname === "/api/protocol-tvl" && (method === "GET" || method === "POST")) {
+    let input = {
+      protocol: query.protocol || "aave",
+      days: Number(query.days || 30),
+    };
+    if (method === "POST") {
+      try {
+        const body = await readJsonBody(req);
+        input = {
+          protocol: body?.protocol || input.protocol,
+          days: Number(body?.days ?? input.days),
+        };
+      } catch {}
+    }
+    return handlePaidEndpoint({
+      req,
+      res,
+      isHead,
+      baseUrl,
+      pathname,
+      amountAtomic: PRICING.protocolTvlAtomic,
+      description: "DeFi protocol historical TVL, 1d/7d/30d deltas, ATH drawdown, and per-chain breakdown via DefiLlama ($0.004 Base USDC)",
+      bazaarMeta: {
+        queryParams: { protocol: "aave", days: "30" },
+        querySchema: {
+          type: "object",
+          properties: {
+            protocol: { type: "string", description: "DefiLlama protocol slug (e.g. aave, lido, uniswap, pendle)" },
+            days: { type: "integer", description: "Historical TVL window in days (7-90)" },
+          },
+        },
+        outputExample: {
+          service: "marketpulse-x402",
+          protocol: "aave",
+          currentTvlUsd: 13667453377,
+          activeChainsCount: 15,
+        },
+      },
+      validateAndRun: async () => {
+        normalizeProtocolSlug(input.protocol);
+        return await fetchProtocolTvl(input);
       },
     });
   }

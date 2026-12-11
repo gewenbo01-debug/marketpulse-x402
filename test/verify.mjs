@@ -10,9 +10,11 @@ import {
   normalizeCurrencyCode,
   normalizeLlamaChains,
   normalizeLlamaCoins,
+  normalizeProtocolSlug,
   normalizeSymbols,
   normalizeUnixTimestamp,
   scoreHeadline,
+  summarizeProtocolTvlPayload,
 } from "../src/marketEngine.js";
 import { routeRequest } from "../src/router.js";
 import {
@@ -67,16 +69,52 @@ function testSentimentAndRegime() {
   assert.equal(normalizeUnixTimestamp("1733875200"), 1733875200);
   assert.equal(normalizeUnixTimestamp("2024-12-11T00:00:00Z"), 1733875200);
   assert.throws(() => normalizeUnixTimestamp("not-a-date"), /Invalid timestamp/);
+
+  assert.equal(normalizeProtocolSlug("  Aave "), "aave");
+  assert.throws(() => normalizeProtocolSlug("../etc"), /Invalid protocol slug/);
+  const baseTs = 1733875200;
+  const tvlSummary = summarizeProtocolTvlPayload(
+    {
+      name: "Aave",
+      symbol: "AAVE",
+      category: "Lending",
+      mcap: 4_000_000_000,
+      currentChainTvls: {
+        Ethereum: 8_000_000_000,
+        "Ethereum-borrowed": 5_000_000_000,
+        Arbitrum: 2_000_000_000,
+        borrowed: 6_000_000_000,
+        staking: 200_000_000,
+      },
+      tvl: [
+        { date: baseTs - 30 * 86400, totalLiquidityUSD: 8_000_000_000 },
+        { date: baseTs - 7 * 86400, totalLiquidityUSD: 12_000_000_000 },
+        { date: baseTs - 86400, totalLiquidityUSD: 9_500_000_000 },
+        { date: baseTs, totalLiquidityUSD: 10_000_000_000 },
+      ],
+    },
+    "aave",
+    30
+  );
+  assert.equal(tvlSummary.currentTvlUsd, 10_000_000_000);
+  assert.equal(tvlSummary.activeChainsCount, 2);
+  assert.equal(tvlSummary.chainBreakdown[0].chain, "Ethereum");
+  assert.equal(tvlSummary.chainBreakdown[0].sharePct, 80);
+  assert.equal(tvlSummary.athTvlUsd, 12_000_000_000);
+  assert.equal(tvlSummary.change30dPct, 25);
+  assert.equal(tvlSummary.auxiliaryTotals.borrowed, 6_000_000_000);
+  assert.equal(tvlSummary.mcapToTvl, 0.4);
   console.log("PASS testSentimentAndRegime");
 }
 
 function testZipAndMultiChainVerifier() {
   const manifest = getKitManifest();
-  assert.equal(manifest.totalFiles, 9);
+  assert.equal(manifest.totalFiles, 10);
   const proZip = buildZipBuffer();
   assert.equal(proZip.subarray(0, 2).toString("utf8"), "PK");
   assert.ok(proZip.toString("utf8").includes("multi-venue-spot.mjs"));
   assert.ok(proZip.toString("utf8").includes("defillama-historical-oracle.mjs"));
+  assert.ok(proZip.toString("utf8").includes("defillama-protocol-tvl.mjs"));
 
   const sampleZip = buildSampleZipBuffer();
   assert.equal(sampleZip.subarray(0, 2).toString("utf8"), "PK");
@@ -143,6 +181,7 @@ async function testHttpRouter() {
       "/api/fx-rates",
       "/api/historical-prices",
       "/api/block-timestamp",
+      "/api/protocol-tvl",
     ]) {
       const r402 = await fetch(`${base}${ep}`);
       assert.equal(r402.status, 402);
@@ -153,7 +192,7 @@ async function testHttpRouter() {
     }
 
     const x402Doc = await (await fetch(`${base}/.well-known/x402.json`)).json();
-    assert.equal(x402Doc.resources.length, 5);
+    assert.equal(x402Doc.resources.length, 6);
 
     const mcpList = await fetch(`${base}/mcp`, {
       method: "POST",
@@ -161,7 +200,7 @@ async function testHttpRouter() {
       body: JSON.stringify({ jsonrpc: "2.0", id: 1, method: "tools/list" }),
     });
     const listJson = await mcpList.json();
-    assert.equal(listJson.result.tools.length, 7);
+    assert.equal(listJson.result.tools.length, 8);
     assert.ok(listJson.result.tools.every((t) => t.annotations?.readOnlyHint === true));
 
     const mcpCall = await fetch(`${base}/mcp`, {

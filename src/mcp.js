@@ -10,6 +10,7 @@ import {
   fetchHistoricalPrices,
   fetchMarketPulse,
   fetchNewsSentiment,
+  fetchProtocolTvl,
 } from "./marketEngine.js";
 import { buildPaymentRequiredBody, extractPaymentHeader, verifyAndSettleX402 } from "./x402.js";
 
@@ -117,6 +118,26 @@ const TOOL_LIST = [
       properties: {
         chain: { type: "string", maxLength: 100, description: "Chain or comma-separated chains (default base)" },
         timestamp: { type: "string", maxLength: 40, description: "Unix seconds or ISO-8601 UTC timestamp (default 7d ago)" },
+      },
+    },
+  },
+  {
+    name: "get_defi_protocol_tvl",
+    description:
+      "Fetch DeFi protocol historical TVL, 1d/7d/30d TVL change %, ATH drawdown, MCAP/TVL ratio, and clean per-chain TVL breakdown via zero-key DefiLlama API.",
+    annotations: {
+      title: "DeFi Protocol Historical TVL & Chain Breakdown",
+      readOnlyHint: true,
+      destructiveHint: false,
+      idempotentHint: true,
+      openWorldHint: true,
+    },
+    inputSchema: {
+      type: "object",
+      additionalProperties: false,
+      properties: {
+        protocol: { type: "string", maxLength: 64, description: "DefiLlama protocol slug (e.g. aave, lido, uniswap, pendle)" },
+        days: { type: "integer", minimum: 7, maximum: 90, description: "Historical window in days (default 30)" },
       },
     },
   },
@@ -290,6 +311,27 @@ export async function handleMcpRequest({ body, headers = {}, baseUrl }) {
         const report = await fetchBlockByTimestamp({
           chain: args.chain || "base",
           timestamp: args.timestamp || null,
+        });
+        return {
+          status: 200,
+          body: jsonRpcResult(id, {
+            content: [{ type: "text", text: JSON.stringify(report, null, 2) }],
+            structuredContent: report,
+          }),
+        };
+      } catch (err) {
+        return {
+          status: 200,
+          body: jsonRpcResult(id, { isError: true, content: [{ type: "text", text: err.message }] }),
+        };
+      }
+    }
+
+    if (toolName === "get_defi_protocol_tvl") {
+      try {
+        const report = await fetchProtocolTvl({
+          protocol: args.protocol || "aave",
+          days: args.days || 30,
         });
         return {
           status: 200,

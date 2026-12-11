@@ -62,7 +62,7 @@ export function buildQuantKitFiles() {
   return [
     {
       name: "README.md",
-      content: `# MarketPulse Quant & Agent Feed Kit (v1.1)
+      content: `# MarketPulse Quant & Agent Feed Kit (v1.2)
 
 Zero external npm dependencies (Node.js >= 20).
 
@@ -72,9 +72,10 @@ Zero external npm dependencies (Node.js >= 20).
 3. \`news-sentiment-scorer.mjs\` — Deterministic RSS/HN catalyst & polarity lexicon engine
 4. \`fx-parity-oracle.mjs\` — 160+ fiat & crypto cross-rate converter
 5. \`defillama-historical-oracle.mjs\` — Batch historical token prices & EVM block-by-timestamp resolver
-6. \`x402-feed-paywall.mjs\` — Base USDC HTTP 402 middleware (PayAI v1+v2 compatible)
-7. \`stdio-mcp-server.mjs\` — Ready-to-wire local stdio MCP server for Claude / Cursor / LangGraph
-8. \`regime-alert-cron.yml\` — GitHub Actions hourly extreme-fear & catalyst alert workflow
+6. \`defillama-protocol-tvl.mjs\` — DeFi protocol historical TVL, ATH drawdown & per-chain breakdown oracle
+7. \`x402-feed-paywall.mjs\` — Base USDC HTTP 402 middleware (PayAI v1+v2 compatible)
+8. \`stdio-mcp-server.mjs\` — Ready-to-wire local stdio MCP server for Claude / Cursor / LangGraph
+9. \`regime-alert-cron.yml\` — GitHub Actions hourly extreme-fear & catalyst alert workflow
 `,
     },
     {
@@ -227,6 +228,24 @@ export async function getBlockAtTimestamp(chain = "base", unixTs) {
   const res = await fetch(\`https://coins.llama.fi/block/\${chain}/\${ts}\`);
   if (!res.ok) throw new Error(\`DefiLlama block HTTP \${res.status}\`);
   return await res.json();
+}
+`,
+    },
+    {
+      name: "defillama-protocol-tvl.mjs",
+      content: `/**
+ * Zero-key DeFi Protocol Historical TVL & Per-Chain Breakdown via DefiLlama
+ */
+export async function getProtocolTvlSummary(slug = "aave") {
+  const res = await fetch(\`https://api.llama.fi/protocol/\${encodeURIComponent(slug)}\`);
+  if (!res.ok) throw new Error(\`DefiLlama protocol HTTP \${res.status}\`);
+  const data = await res.json();
+  const skip = new Set(["borrowed", "staking", "pool2", "vesting", "offers", "Treasury"]);
+  const chains = Object.entries(data.currentChainTvls || {})
+    .filter(([k, v]) => typeof v === "number" && !skip.has(k) && !/-(borrowed|staking|pool2|vesting)$/.test(k))
+    .sort((a, b) => b[1] - a[1]);
+  const latest = Array.isArray(data.tvl) && data.tvl.length ? data.tvl[data.tvl.length - 1].totalLiquidityUSD : null;
+  return { protocol: slug, name: data.name, currentTvlUsd: latest, topChains: chains.slice(0, 8) };
 }
 `,
     },

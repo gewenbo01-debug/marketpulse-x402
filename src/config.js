@@ -4,7 +4,7 @@
 
 export const SERVICE_ID = "marketpulse-x402";
 export const SERVICE_NAME = "MarketPulse x402";
-export const SERVICE_VERSION = "1.1.0";
+export const SERVICE_VERSION = "1.2.0";
 export const CANONICAL_URL = "https://market.psyverse.fun";
 export const GITHUB_REPO_URL = "https://github.com/gewenbo01-debug/marketpulse-x402";
 export const GLAMA_CONNECTOR_URL = "https://glama.ai/mcp/connectors/io.github.gewenbo01-debug/marketpulse-x402";
@@ -26,6 +26,7 @@ export const PRICING = {
   fxRatesAtomic: "3000", // $0.003 USDC on Base
   historicalPricesAtomic: "4000", // $0.004 USDC on Base
   blockTimestampAtomic: "3000", // $0.003 USDC on Base
+  protocolTvlAtomic: "4000", // $0.004 USDC on Base
   quantKitUsd: 19,
   quantKitAtomic: 19_000_000,
 };
@@ -159,6 +160,19 @@ export const MARKETPULSE_GUIDES = [
     bodyParagraphs: [
       "Portfolio backtesters, tax accounting bots, and on-chain forensic agents routinely fail when archive RPC binary searches hit rate limits or missing-key walls.",
       "MarketPulse wraps zero-key DefiLlama pricing and block-height endpoints with normalized ticker aliases, percentage-change calculation against live spot, and SHA-256 audit receipts.",
+    ],
+  },
+  {
+    slug: "defillama-protocol-tvl-and-chain-breakdown-api",
+    title: "DeFi Protocol Historical TVL & Per-Chain Breakdown API (Zero Keys)",
+    description:
+      "Pull current TVL, 1d/7d/30d TVL deltas, ATH drawdown, MCAP/TVL ratio, and clean per-chain TVL shares for any DeFi protocol over x402 Base USDC.",
+    keyword: "defillama protocol historical tvl api",
+    faqQ: "How does MarketPulse clean DefiLlama protocol TVL breakdowns for AI agents?",
+    faqA: "DefiLlama currentChainTvls mixes raw chain TVL with -borrowed, -staking, and -pool2 keys. /api/protocol-tvl ($0.004 Base USDC) separates pure chain TVL shares from borrowed/staking totals and returns 1d/7d/30d deltas plus SHA-256 auditReceipt.",
+    bodyParagraphs: [
+      "Risk underwriting bots, yield allocators, and DeFi research agents need clean per-chain TVL dominance and historical drawdown without parsing multi-megabyte raw DefiLlama JSON payloads.",
+      "MarketPulse /api/protocol-tvl ($0.004 Base USDC) or MCP tool get_defi_protocol_tvl distills the full historical curve into normalized chain shares, ATH drawdown, and compact time-series snapshots.",
     ],
   },
 ];

@@ -950,3 +950,152 @@ export async function fetchBlockByTimestamp({ chain = "base", timestamp = null }
   setCached(cacheKey, out, 300_000);
   return out;
 }
+
+const AUX_TVL_SUFFIXES = ["-borrowed", "-staking", "-pool2", "-vesting", "-offers"];
+const AUX_TVL_KEYS = new Set(["borrowed", "staking", "pool2", "vesting", "offers", "Treasury", "treasury"]);
+
+export function normalizeProtocolSlug(rawSlug) {
+  const clean = String(rawSlug || "aave")
+    .trim()
+    .toLowerCase()
+    .replace(/\s+/g, "-")
+    .replace(/^\/+|\/+$/g, "");
+  if (!/^[a-z0-9-]{2,64}$/.test(clean)) {
+    throw new Error(
+      `Invalid protocol slug: ${rawSlug}. Use a DefiLlama slug like aave, lido, uniswap, eigenlayer, pendle, or hyperliquid.`
+    );
+  }
+  return clean;
+}
+
+function findClosestTvlPoint(series, targetTs) {
+  if (!Array.isArray(series) || series.length === 0) return null;
+  let best = null;
+  let bestDiff = Infinity;
+  for (const pt of series) {
+    if (typeof pt?.date !== "number" || typeof pt?.totalLiquidityUSD !== "number") continue;
+    const diff = Math.abs(pt.date - targetTs);
+    if (diff < bestDiff) {
+      bestDiff = diff;
+      best = pt;
+    }
+  }
+  return best;
+}
+
+export function summarizeProtocolTvlPayload(rawJson, slug, days = 30) {
+  if (!rawJson || typeof rawJson !== "object" || (!rawJson.name && !rawJson.tvl && !rawJson.currentChainTvls)) {
+    throw new Error(`Protocol not found on DefiLlama: ${slug}`);
+  }
+
+  const safeDays = Math.max(7, Math.min(90, Number(days || 30)));
+  const rawSeries = Array.isArray(rawJson.tvl)
+    ? rawJson.tvl.filter((p) => typeof p?.date === "number" && typeof p?.totalLiquidityUSD === "number")
+    : [];
+
+  const chainMap = rawJson.currentChainTvls && typeof rawJson.currentChainTvls === "object" ? rawJson.currentChainTvls : {};
+  const pureChains = [];
+  const auxiliaryTotals = {};
+
+  for (const [key, val] of Object.entries(chainMap)) {
+    if (typeof val !== "number" || !Number.isFinite(val)) continue;
+    if (AUX_TVL_KEYS.has(key)) {
+      auxiliaryTotals[key.toLowerCase()] = Number(val.toFixed(2));
+      continue;
+    }
+    if (AUX_TVL_SUFFIXES.some((sfx) => key.endsWith(sfx))) continue;
+    if (val > 0) {
+      pureChains.push({ chain: key, tvlUsd: Number(val.toFixed(2)) });
+    }
+  }
+
+  pureChains.sort((a, b) => b.tvlUsd - a.tvlUsd);
+  const totalChainSum = pureChains.reduce((acc, c) => acc + c.tvlUsd, 0);
+
+  const latestPoint = rawSeries.length > 0 ? rawSeries[rawSeries.length - 1] : null;
+  const currentTvlUsd = Number((latestPoint?.totalLiquidityUSD ?? totalChainSum).toFixed(2));
+  const latestTs = latestPoint?.date ?? Math.floor(Date.now() / 1000);
+
+  const chainBreakdown = pureChains.slice(0, 12).map((c) => ({
+    chain: c.chain,
+    tvlUsd: c.tvlUsd,
+    sharePct: totalChainSum > 0 ? Number(((c.tvlUsd / totalChainSum) * 100).toFixed(2)) : 0,
+  }));
+
+  const calcDeltaPct = (daysBack) => {
+    const pt = findClosestTvlPoint(rawSeries, latestTs - daysBack * 86400);
+    if (!pt || pt.totalLiquidityUSD <= 0) return null;
+    return Number((((currentTvlUsd - pt.totalLiquidityUSD) / pt.totalLiquidityUSD) * 100).toFixed(2));
+  };
+
+  let athPoint = latestPoint;
+  for (const pt of rawSeries) {
+    if (!athPoint || pt.totalLiquidityUSD > athPoint.totalLiquidityUSD) athPoint = pt;
+  }
+  const athTvlUsd = athPoint ? Number(athPoint.totalLiquidityUSD.toFixed(2)) : currentTvlUsd;
+  const drawdownFromAthPct =
+    athTvlUsd > 0 ? Number((((currentTvlUsd - athTvlUsd) / athTvlUsd) * 100).toFixed(2)) : 0;
+
+  const mcap = typeof rawJson.mcap === "number" && rawJson.mcap > 0 ? Number(rawJson.mcap.toFixed(2)) : null;
+  const mcapToTvl = mcap && currentTvlUsd > 0 ? Number((mcap / currentTvlUsd).toFixed(4)) : null;
+
+  const cutoffTs = latestTs - safeDays * 86400;
+  const windowPts = rawSeries.filter((p) => p.date >= cutoffTs);
+  const stride = windowPts.length > 45 ? Math.ceil(windowPts.length / 45) : 1;
+  const historicalSeries = windowPts
+    .filter((_, idx) => idx % stride === 0 || idx === windowPts.length - 1)
+    .map((p) => ({
+      date: p.date,
+      isoDate: new Date(p.date * 1000).toISOString().slice(0, 10),
+      tvlUsd: Number(p.totalLiquidityUSD.toFixed(2)),
+    }));
+
+  const out = {
+    service: "marketpulse-x402",
+    endpoint: "/api/protocol-tvl",
+    fetchedAtUtc: new Date().toISOString(),
+    source: "api.llama.fi",
+    protocol: slug,
+    name: rawJson.name || slug,
+    symbol: rawJson.symbol || null,
+    category: rawJson.category || null,
+    url: rawJson.url || null,
+    twitter: rawJson.twitter || null,
+    geckoId: rawJson.gecko_id || null,
+    currentTvlUsd,
+    change1dPct: calcDeltaPct(1),
+    change7dPct: calcDeltaPct(7),
+    change30dPct: calcDeltaPct(30),
+    athTvlUsd,
+    athIsoUtc: athPoint ? new Date(athPoint.date * 1000).toISOString() : null,
+    drawdownFromAthPct,
+    mcap,
+    mcapToTvl,
+    activeChainsCount: pureChains.length,
+    chainBreakdown,
+    auxiliaryTotals,
+    historyDaysRequested: safeDays,
+    historyPointsTotal: rawSeries.length,
+    historicalSeries,
+  };
+  out.auditReceipt = buildReceipt({
+    slug,
+    currentTvlUsd,
+    latestTs,
+    chainBreakdown: chainBreakdown.slice(0, 5),
+  });
+  return out;
+}
+
+export async function fetchProtocolTvl({ protocol = "aave", days = 30 } = {}) {
+  const slug = normalizeProtocolSlug(protocol);
+  const safeDays = Math.max(7, Math.min(90, Number(days || 30)));
+  const cacheKey = `protocol-tvl:${slug}:${safeDays}`;
+  const cached = getCached(cacheKey);
+  if (cached) return cached;
+
+  const raw = await fetchJsonWithTimeout(`https://api.llama.fi/protocol/${encodeURIComponent(slug)}`, 8000);
+  const out = summarizeProtocolTvlPayload(raw, slug, safeDays);
+  setCached(cacheKey, out, 120_000);
+  return out;
+}
