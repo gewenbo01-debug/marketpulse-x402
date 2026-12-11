@@ -1,5 +1,7 @@
 # MarketPulse x402 · Crypto Fear & Greed, Spot, News Sentiment & FX Oracle
 
+[![Indexed on TensorBlock MCP Index](https://mcp-index.tensorblock.co/v1/servers/github-gewenbo01-debug-marketpulse-x402-41951353/badge.svg)](https://www.tensorblock.co/mcp/servers/github-gewenbo01-debug-marketpulse-x402-41951353)
+
 Zero-API-key multi-venue crypto spot prices (CoinGecko + Coinbase fallback), 7-day Fear & Greed market regime classification, deterministic CoinDesk/HN news catalyst sentiment scoring, and 160+ fiat & crypto FX parity rates — exposed over REST, x402 (Base USDC), Streamable HTTP MCP, and local `stdio` CLI.
 
 ## Links
