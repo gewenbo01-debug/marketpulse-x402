@@ -1,0 +1,116 @@
+<!doctype html>
+<html lang="en">
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width,initial-scale=1">
+<meta http-equiv="Content-Security-Policy" content="default-src 'none'; script-src 'unsafe-inline'; style-src 'unsafe-inline'; base-uri 'none'; form-action 'none'">
+<title>MarketPulse · Batch Reconciliation</title>
+<style>
+:root{color-scheme:dark;--bg:#101619;--panel:#182125;--line:#344247;--text:#eff5f3;--muted:#adbfbe;--accent:#93f5ce;--warn:#ffd29a}
+*{box-sizing:border-box}body{margin:0;background:var(--bg);color:var(--text);font:16px/1.55 system-ui,sans-serif}main{max-width:1040px;margin:auto;padding:32px 24px 64px}header{display:flex;justify-content:space-between;align-items:center;border-bottom:1px solid var(--line);padding:0 0 16px}.brand{font-weight:750;letter-spacing:.04em}.pill,.tag{border:1px solid var(--line);padding:3px 9px;border-radius:999px;font-size:.75rem}.pill{color:var(--accent)}h1{margin:34px 0 10px;max-width:720px;font-size:clamp(2rem,5vw,4rem);line-height:1.02;letter-spacing:-.055em}p{color:var(--muted);max-width:68ch}.grid{display:grid;grid-template-columns:minmax(0,1fr) minmax(0,1.3fr);gap:16px;margin-top:30px}.panel{min-width:0;background:var(--panel);border:1px solid var(--line);border-radius:12px;padding:18px}.eyebrow{color:var(--accent);font:700 .73rem ui-monospace,monospace;letter-spacing:.1em;text-transform:uppercase}h2{margin:.4em 0;font-size:1.25rem}label{display:block;font-weight:650;margin:14px 0 6px}textarea,input{width:100%;background:var(--bg);border:1px solid var(--line);color:var(--text);padding:10px;border-radius:7px;font:14px/1.4 ui-monospace,monospace}textarea{min-height:125px;resize:vertical}input{width:115px}small{display:block;color:var(--muted);margin-top:4px}button{padding:9px 13px;border-radius:7px;border:1px solid var(--line);background:var(--bg);color:var(--text);font:inherit;font-size:.88rem;cursor:pointer}button.primary{background:var(--accent);color:#0d2119;font-weight:750}button:disabled{opacity:.5;cursor:not-allowed}.actions{display:flex;flex-wrap:wrap;gap:8px;margin-top:15px}.result{display:grid;gap:10px}article{padding:12px;border:1px solid var(--line);border-radius:7px}article h3{margin:0;font-size:.92rem}article p{margin:6px 0 0;font-size:.83rem}article code{color:var(--text);font-size:.8rem}.ok{color:var(--accent)}.warn{color:var(--warn)}#error{color:var(--warn);min-height:1.5em}footer{margin-top:22px;color:var(--muted);font-size:.85rem}button:focus-visible,textarea:focus-visible,input:focus-visible{outline:2px solid var(--accent);outline-offset:2px}@media(max-width:720px){main{padding:20px 14px 42px}.grid{grid-template-columns:1fr;margin-top:20px}h1{margin-top:25px}}
+</style>
+<main>
+<header><span class="brand">MARKETPULSE</span><span class="pill">Offline demo · No charge</span></header>
+<h1>Know which historical records you can trust.</h1>
+<p>Match historical token prices with chain blocks. See missing values and time drift before they enter a backtest or a reconciliation report. This demo uses a fixed sample dataset; it does not call an API or submit a payment.</p>
+<div class="grid">
+<section class="panel" aria-labelledby="inputTitle"><div class="eyebrow">01 / Input</div><h2 id="inputTitle">Paste time points</h2>
+<form id="form"><label for="rows">Timestamp, coin ID, chain</label><textarea id="rows" spellcheck="false" aria-describedby="format"></textarea>
+<small id="format">One row per line. Unix seconds or UTC ISO. Up to 100 rows.</small>
+<label for="tolerance">Tolerance in seconds</label><input id="tolerance" type="number" min="0" max="86400" step="1" value="60" required>
+<div class="actions"><button class="primary" type="submit">Run reconciliation</button><button id="reset" type="button">Reload example</button></div></form><div id="error" role="alert"></div></section>
+<section class="panel" aria-labelledby="outTitle"><div class="eyebrow">02 / Results</div><h2 id="outTitle">Check the evidence</h2><p id="summary" role="status"></p><div id="result" class="result"></div><div class="actions"><button id="download" type="button" disabled>Export CSV</button></div></section>
+</div><footer>Fixed snapshot: BTC and Base, 2024-12-11 UTC. Other sample rows intentionally demonstrate missing or stale data. No credentials, no uploads, no checkout.</footer>
+</main>
+<script>
+function reconcile({ requests, prices, blocks, maxOffsetSec = 60 }) {
+  if (!Number.isSafeInteger(maxOffsetSec) || maxOffsetSec < 0) {
+    throw new Error("maxOffsetSec must be a nonnegative integer");
+  }
+  return requests.map(({ timestamp, coin, chain }) => {
+    const price = prices?.[timestamp]?.find((row) => row.coin === coin);
+    const block = blocks?.[timestamp]?.find((row) => row.chain === chain);
+    const priceOffset = Number.isSafeInteger(price?.matchedTimestamp) ? price.matchedTimestamp - timestamp : null;
+    const blockOffset = Number.isSafeInteger(block?.blockTimestamp) ? block.blockTimestamp - timestamp : null;
+    const validPrice = Number.isFinite(price?.historicalUsd) && priceOffset !== null;
+    const validBlock = Number.isSafeInteger(block?.height) && blockOffset !== null;
+    const issues = [
+      !validPrice ? "missing_price" : Math.abs(priceOffset) > maxOffsetSec ? "stale_price" : null,
+      !validBlock ? "missing_block" : Math.abs(blockOffset) > maxOffsetSec ? "stale_block" : null,
+    ].filter(Boolean);
+    return {
+      timestamp, coin, chain, status: issues.length ? "review" : "matched", issues,
+      historicalUsd: validPrice ? price.historicalUsd : null,
+      blockHeight: validBlock ? block.height : null,
+      priceOffsetSec: validPrice ? priceOffset : null,
+      blockOffsetSec: validBlock ? blockOffset : null,
+    };
+  });
+}
+
+const fixture = {
+  "maxOffsetSec": 60,
+  "requests": [
+    {"timestamp": 1733875200, "coin": "coingecko:bitcoin", "chain": "base"},
+    {"timestamp": 1733875200, "coin": "coingecko:ethereum", "chain": "base"},
+    {"timestamp": 1733875600, "coin": "coingecko:bitcoin", "chain": "base"}
+  ],
+  "prices": {
+    "1733875200": [{"coin":"coingecko:bitcoin", "historicalUsd":96643, "matchedTimestamp":1733875198}],
+    "1733875600": [{"coin":"coingecko:bitcoin", "historicalUsd":96643, "matchedTimestamp":1733875198}]
+  },
+  "blocks": {
+    "1733875200": [{"chain":"base", "height":23542926, "blockTimestamp":1733875199}]
+  }
+};
+const $ = (id) => document.getElementById(id);
+let last = [];
+const issueNames = {missing_price:"Missing price",missing_block:"Missing block",stale_price:"Price outside tolerance",stale_block:"Block outside tolerance"};
+const formatNumber = new Intl.NumberFormat("en-US",{maximumFractionDigits:8});
+const seconds = (value) => value === null ? "—" : (value > 0 ? "+" : "") + value + " s";
+const date = (ts) => new Date(ts*1000).toISOString().replace(".000Z","Z");
+function parse(input){
+  const lines=input.split(/\r?\n/).map(x=>x.trim()).filter(Boolean);
+  if(!lines.length || lines.length>100) throw new Error("Enter between 1 and 100 time points.");
+  return lines.map((line,i)=>{
+    const parts=line.split(",").map(x=>x.trim());
+    if(parts.length!==3) throw new Error("Row "+(i+1)+": use timestamp, coin ID, chain.");
+    const [raw,coin,chain]=parts;
+    const iso=/^\d{4}-\d{2}-\d{2}T\d{2}:\d{2}:\d{2}Z$/.test(raw) ? Date.parse(raw)/1000 : NaN;
+    const timestamp=/^\d{1,11}$/.test(raw) ? Number(raw) : iso;
+    if(!Number.isSafeInteger(timestamp)||timestamp<0||timestamp>4102444800||(!/^\d+$/.test(raw)&&date(timestamp)!==raw)) throw new Error("Row "+(i+1)+": use Unix seconds or a valid UTC time ending in Z.");
+    if(!/^[a-z0-9-]+:[a-zA-Z0-9._-]{1,90}$/.test(coin)||!/^[a-z0-9-]{2,30}$/.test(chain)) throw new Error("Row "+(i+1)+": enter a coin ID such as coingecko:bitcoin and a chain such as base.");
+    return {timestamp,coin,chain};
+  });
+}
+function show(){
+  $("error").textContent="";$("result").replaceChildren();last=[];$("download").disabled=true;
+  try {
+    const tolerance=$("tolerance").valueAsNumber;
+    if(!Number.isInteger(tolerance)||tolerance<0||tolerance>86400) throw new Error("Tolerance must be a whole number between 0 and 86,400.");
+    last=reconcile({...fixture,requests:parse($("rows").value),maxOffsetSec:tolerance});
+    const matched=last.filter(r=>r.status==="matched").length;
+    $("summary").textContent=`${last.length} rows · ${matched} matched · ${last.length-matched} need review`;
+    for(const row of last){
+      const card=document.createElement("article"),title=document.createElement("h3"),state=document.createElement("p"),data=document.createElement("p"),time=document.createElement("code");
+      title.textContent=row.coin+" · "+row.chain;time.textContent=date(row.timestamp);state.className=row.issues.length?"warn":"ok";
+      state.textContent=row.issues.length?row.issues.map(x=>issueNames[x]).join(" · "):"Matched within tolerance";
+      data.textContent=`USD ${row.historicalUsd===null?"—":formatNumber.format(row.historicalUsd)} (${seconds(row.priceOffsetSec)}) · Block ${row.blockHeight===null?"—":formatNumber.format(row.blockHeight)} (${seconds(row.blockOffsetSec)})`;
+      card.append(title,time,state,data);$("result").append(card);
+    }
+    $("download").disabled=false;
+  }catch(e){$("summary").textContent="No results";$("error").textContent=e.message;}
+}
+function reset(){$("rows").value=fixture.requests.map(r=>[date(r.timestamp),r.coin,r.chain].join(", ")).join("\n");$("tolerance").value=60;show()}
+$("form").addEventListener("submit",e=>{e.preventDefault();show()});
+$("reset").addEventListener("click",reset);
+$("download").addEventListener("click",()=>{
+ if(!last.length)return;
+ const fields=["timestamp","coin","chain","status","historicalUsd","blockHeight","priceOffsetSec","blockOffsetSec","issues"];
+ const cell=(v)=>'"'+String(Array.isArray(v)?v.join("; "):v??"").replaceAll('"','""')+'"';
+ const csv=[fields.join(","),...last.map(r=>fields.map(k=>cell(r[k])).join(","))].join("\r\n");
+ const url=URL.createObjectURL(new Blob([csv],{type:"text/csv;charset=utf-8"}));
+ const a=document.createElement("a");a.href=url;a.download="marketpulse-reconciliation.csv";a.click();setTimeout(()=>URL.revokeObjectURL(url),1000);
+});
+reset();
+</script>
+</html>
