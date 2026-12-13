@@ -1,0 +1,15 @@
+{
+  "maxOffsetSec": 60,
+  "requests": [
+    {"timestamp": 1733875200, "coin": "coingecko:bitcoin", "chain": "base"},
+    {"timestamp": 1733875200, "coin": "coingecko:ethereum", "chain": "base"},
+    {"timestamp": 1733875600, "coin": "coingecko:bitcoin", "chain": "base"}
+  ],
+  "prices": {
+    "1733875200": [{"coin":"coingecko:bitcoin", "historicalUsd":96643, "matchedTimestamp":1733875198}],
+    "1733875600": [{"coin":"coingecko:bitcoin", "historicalUsd":96643, "matchedTimestamp":1733875198}]
+  },
+  "blocks": {
+    "1733875200": [{"chain":"base", "height":23542926, "blockTimestamp":1733875199}]
+  }
+}

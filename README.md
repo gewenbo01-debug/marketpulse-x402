@@ -42,3 +42,8 @@ Use the same Unix timestamp in both requests to line up a price observation with
 
 Run `npm start`, then `node examples/backtest-quote.mjs http://127.0.0.1:3000`.
 The script prints the HTTP 402 quote and catalog example; it does not sign or pay. The examples are snapshots, not live quotes, and changing the script's timestamp does not change those static examples. To see actual sample data, use the documented free `/api/sample/historical` and `/api/sample/block` routes.
+
+Run `node examples/reconcile-history.mjs` for an offline, no-charge batch reconciliation example.
+The checked-in fixture combines one historical price/block snapshot with deliberately missing and stale rows.
+The script emits one JSON row per request, preserving offsets and marking rows beyond the tolerance for review.
+This is an evaluation example, not a hosted batch endpoint.
