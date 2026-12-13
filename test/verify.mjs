@@ -183,12 +183,36 @@ async function testHttpRouter() {
       "/api/block-timestamp",
       "/api/protocol-tvl",
     ]) {
-      const r402 = await fetch(`${base}${ep}`);
+      const r402 = await fetch(`${base}${ep}`, { headers: { "x-forwarded-proto": "http" } });
       assert.equal(r402.status, 402);
       assert.ok(r402.headers.get("payment-required"));
       const body402 = await r402.json();
       assert.equal(body402.x402Version, 2);
       assert.equal(body402.accepts[0].payTo, PAY_TO_ADDRESS);
+      const header402 = JSON.parse(Buffer.from(r402.headers.get("payment-required"), "base64").toString("utf8"));
+      assert.deepEqual(header402, body402);
+      const metadata = body402.extensions.bazaar;
+      if (ep === "/api/historical-prices" || ep === "/api/block-timestamp") {
+        const example = metadata.info.output.example;
+        const historical = ep === "/api/historical-prices";
+        assert.equal(example.endpoint, ep);
+        assert.equal(body402.resource.url, base + ep);
+        assert.equal(body402.accepts[0].amount, historical ? "4000" : "3000");
+        assert.equal(body402.accepts[0].network, "eip155:8453");
+        assert.equal(Number(metadata.info.input.queryParams.timestamp), example.requestedTimestamp);
+        assert.ok(!metadata.tags.includes("fear-and-greed"));
+        assert.ok(!("fearAndGreed" in example));
+        if (historical) {
+          assert.equal(example.coins[0].symbol, metadata.info.input.queryParams.coins);
+          assert.equal(example.count, example.coins.length);
+          assert.equal(example.coins[0].currentUsd, null);
+          assert.equal(metadata.info.input.queryParams.includeCurrent, "false");
+          assert.equal(example.coins[0].matchedTimestamp - example.requestedTimestamp, example.coins[0].timestampDeltaSec);
+        } else {
+          assert.equal(example.blocks[0].chain, metadata.info.input.queryParams.chain);
+          assert.equal(example.blocks[0].blockTimestamp - example.requestedTimestamp, example.blocks[0].deltaSec);
+        }
+      }
     }
 
     const x402Doc = await (await fetch(`${base}/.well-known/x402.json`)).json();

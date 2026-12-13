@@ -30,3 +30,15 @@ npx -y github:gewenbo01-debug/marketpulse-x402 --stdio
 ## MarketPulse Quant Feed Kit ($19)
 
 Includes all 8 zero-dependency Node.js ES modules (`multi-venue-spot.mjs`, `fear-greed-regime.mjs`, `news-sentiment-scorer.mjs`, `fx-parity-oracle.mjs`, `x402-feed-paywall.mjs`, `stdio-mcp-server.mjs`, `regime-alert-cron.yml`, `README.md`) — verifiable on-chain across 5 EVM chains (USDC/USDT) or included in the **$59 Sovereign AI All-35-Kit Bundle**.
+
+### Evaluate the two historical-data endpoints without paying
+
+Use the same Unix timestamp in both requests to line up a price observation with a chain block for a backtest or reconciliation job. Check both returned offsets instead of assuming an exact timestamp match.
+
+| Endpoint | Request fields | Response fields to check | Price per call |
+| --- | --- | --- | --- |
+| `/api/historical-prices` | `coins=BTC&timestamp=1733875200&includeCurrent=false` | `coins[].historicalUsd`, `matchedTimestamp`, `timestampDeltaSec` | 0.004 USDC on Base |
+| `/api/block-timestamp` | `chain=base&timestamp=1733875200` | `blocks[].height`, `blockTimestamp`, `deltaSec` | 0.003 USDC on Base |
+
+Run `npm start`, then `node examples/backtest-quote.mjs http://127.0.0.1:3000`.
+The script prints the HTTP 402 quote and catalog example; it does not sign or pay. The examples are snapshots, not live quotes, and changing the script's timestamp does not change those static examples. To see actual sample data, use the documented free `/api/sample/historical` and `/api/sample/block` routes.

@@ -51,10 +51,10 @@ export function buildPaymentRequiredBody({
     accepts: [requirements],
     extensions: {
       bazaar: {
-        name: "MarketPulse x402",
+        name: bazaarMeta?.name ?? "MarketPulse x402",
         discoverable: true,
         category: "finance",
-        tags: ["crypto-prices", "fear-and-greed", "news-sentiment", "fx-rates", "trading-agent", "x402", "base-usdc"],
+        tags: bazaarMeta?.tags ?? ["crypto-prices", "fear-and-greed", "news-sentiment", "fx-rates", "trading-agent", "x402", "base-usdc"],
         info: {
           input: {
             type: "http",

@@ -482,12 +482,22 @@ export async function routeRequest(req, res) {
       amountAtomic: PRICING.historicalPricesAtomic,
       description: "Batch historical token prices by ticker or chain:address at any timestamp via DefiLlama ($0.004 Base USDC)",
       bazaarMeta: {
-        queryParams: { coins: "BTC,ETH,SOL", timestamp: "1733875200" },
+        name: "MarketPulse Historical Token Prices",
+        tags: ["crypto-prices", "historical-data", "backtesting", "x402"],
+        outputExample: {
+          service: "marketpulse-x402", endpoint: "/api/historical-prices",
+          requestedTimestamp: 1733875200, source: "coins.llama.fi", count: 1,
+          coins: [{ coin: "coingecko:bitcoin", symbol: "BTC", historicalUsd: 96643,
+            confidence: 0.99, matchedTimestamp: 1733875198, timestampDeltaSec: -2,
+            currentUsd: null, deltaUsd: null, deltaPct: null }],
+        },
+        queryParams: { coins: "BTC", timestamp: "1733875200", includeCurrent: "false" },
         querySchema: {
           type: "object",
           properties: {
             coins: { type: "string", description: "Tickers or chain:0x... token IDs (up to 15)" },
             timestamp: { type: "string", description: "Unix seconds or ISO-8601 date" },
+            includeCurrent: { type: "string", enum: ["true", "false"], description: "Use false for historical-only lookups" },
           },
         },
       },
@@ -520,9 +530,17 @@ export async function routeRequest(req, res) {
       baseUrl,
       pathname,
       amountAtomic: PRICING.blockTimestampAtomic,
-      description: "Exact EVM/L2/Solana block height for any Unix/ISO timestamp via DefiLlama ($0.003 Base USDC)",
+      description: "Block height and returned timestamp offset for EVM/L2/Solana via DefiLlama ($0.003 Base USDC)",
       bazaarMeta: {
-        queryParams: { chain: "base,ethereum", timestamp: "1733875200" },
+        name: "MarketPulse Block by Timestamp",
+        tags: ["evm", "block-height", "historical-data", "x402"],
+        outputExample: {
+          service: "marketpulse-x402", endpoint: "/api/block-timestamp",
+          requestedTimestamp: 1733875200, source: "coins.llama.fi",
+          blocks: [{ chain: "base", height: 23542926,
+            blockTimestamp: 1733875199, blockIsoUtc: "2024-12-10T23:59:59.000Z", deltaSec: -1 }],
+        },
+        queryParams: { chain: "base", timestamp: "1733875200" },
         querySchema: {
           type: "object",
           properties: {

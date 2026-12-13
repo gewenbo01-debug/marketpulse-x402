@@ -58,7 +58,7 @@ export function buildX402Discovery(baseUrl) {
         priceUsd: "0.003",
         amountAtomic: PRICING.blockTimestampAtomic,
         description:
-          "Exact EVM/L2/Solana block height for any Unix/ISO timestamp across Base, Ethereum, Arbitrum, Polygon, Optimism ($0.003 Base USDC).",
+          "Block height and returned timestamp offset across Base, Ethereum, Arbitrum, Polygon, Optimism and other supported chains ($0.003 Base USDC).",
       },
       {
         path: "/api/protocol-tvl",
@@ -192,6 +192,7 @@ export function buildOpenApiSpec(baseUrl) {
           },
           parameters: [
             { name: "coins", in: "query", required: false, schema: { type: "string", default: "BTC,ETH,SOL" } },
+            { name: "includeCurrent", in: "query", required: false, schema: { type: "boolean", default: true } },
             { name: "timestamp", in: "query", required: false, schema: { type: "string", description: "Unix seconds or ISO-8601 date" } },
           ],
           responses: {
@@ -203,7 +204,7 @@ export function buildOpenApiSpec(baseUrl) {
       "/api/block-timestamp": {
         get: {
           operationId: "getBlockByTimestampX402",
-          summary: "Exact EVM/L2/Solana block height for Unix/ISO timestamp via DefiLlama ($0.003 Base USDC via x402)",
+          summary: "EVM/L2/Solana block height and returned timestamp offset via DefiLlama ($0.003 Base USDC via x402)",
           "x-payment-info": {
             protocols: [{ x402: { network: "eip155:8453", asset: "USDC" } }],
             price: { mode: "fixed", amount: "0.003", currency: "USD" },
